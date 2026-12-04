@@ -16,22 +16,18 @@
       "init": {
         "title": "Family Lists",
         "menu_options": {
-          "lists": "Lists and categories",
+          "lists": "AI for categories",
           "web": "Web page (Cloudflare)",
           "keys": "Create new signing keys"
         }
       },
       "lists": {
-        "title": "Lists and categories",
-        "description": "All to-do lists are included, new ones automatically. Choose the lists that should be left out – they are neither sorted nor shown on the web page.",
+        "title": "AI for categories",
+        "description": "Which lists are shown in Home Assistant and on the web page is chosen in the panel: Lists → ⚙ Settings.",
         "data": {
-          "excluded": "Leave out these lists",
-          "max_categories": "Maximum categories per list",
           "ai_task": "AI task (optional)"
         },
         "data_description": {
-          "excluded": "Private lists stay at home: they never appear in the panel or on the web page.",
-          "max_categories": "Between 5 and 20. Rarely used categories are merged into 'Other'.",
           "ai_task": "Only used for the 'Optimise' button: the AI suggests category names for items the built-in knowledge does not know. Its answer can only become a category name, never an action."
         }
       },

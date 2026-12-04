@@ -3,8 +3,8 @@ import importlib.util
 import json
 import pathlib
 import shutil
-import sys
 import subprocess  # nosec B404 - runs the local node binary with fixed arguments in tests only
+import sys
 
 import pytest
 

@@ -10,7 +10,6 @@ Security model (see SECURITY.md):
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import hashlib
 import hmac
 import ipaddress
@@ -20,6 +19,7 @@ import secrets
 import time
 import unicodedata
 import uuid
+from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 VERSION = 1

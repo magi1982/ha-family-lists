@@ -7,6 +7,11 @@ Neue Ideen zuerst hier sammeln; gebaut wird erst nach „mach es“.
 - Alle To-do-Listen, auslassbar; Panel in der Seitenleiste.
 - Web-Sync zu Cloudflare (nur Abhaken), Worker + mobile Seite im Ordner `worker/`.
 
+## #2 Update 0.2.0 (04.12.; „mach es“ 04.12.)
+- Einstellungsseite im Panel: pro Liste Aus / HA / HA + Web, Reihenfolge, Suche, Kategorien-Limit, Web-Status.
+- Family-Planer-Listen (Ämtli, Erinnerungen) starten mit Aus; Einkaufslisten zuerst.
+- Neues Panel-Design (HA-Farben, Bausteine wie Bifrost): Chips umbrechen statt abschneiden; neues Logo.
+
 ## Offen
 - Family Planer: Modul „Smarte Listen“ entfernen, sobald diese Integration läuft (Family Planer NEXT.md #78).
 - Übernommene Ideen aus dem Family Planer (#74.5, #74.6): Grundwort zuerst (Apfelsaft → Getränke, Butterkekse → Süsses);
@@ -15,3 +20,4 @@ Neue Ideen zuerst hier sammeln; gebaut wird erst nach „mach es“.
   eigene Bestätigung in HA.
 - Idee: Reihenfolge der Kategorien pro Laden (Weg durch den Laden).
 - Idee: Automatische Klick-Tests des Panels im CI (Playwright, Beispieldaten).
+- Idee: Dashboard-Karte für das Küchen-Tablet (gleiche Ansicht wie das Panel, als Lovelace-Karte).

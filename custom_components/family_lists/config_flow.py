@@ -1,7 +1,7 @@
 """Config and options flow for Family Lists.
 
 Options (menu):
-  lists -> which to-do lists are left out (all others are included, new lists automatically), category limit, AI task
+  lists -> AI task (which lists are shown where is chosen in the panel: Lists -> Settings)
   web   -> secure web page on Cloudflare: on/off, address, Access service token, interval
   keys  -> create new signing keys (shown once)
 """
@@ -34,10 +34,7 @@ from .const import (
     NAME,
 )
 
-TODO_MULTI = selector.EntitySelector(selector.EntitySelectorConfig(domain="todo", multiple=True))
 AI_SELECTOR = selector.EntitySelector(selector.EntitySelectorConfig(domain="ai_task"))
-MAX_SELECTOR = selector.NumberSelector(selector.NumberSelectorConfig(
-    min=5, max=20, step=1, mode=selector.NumberSelectorMode.SLIDER))
 INTERVAL_SELECTOR = selector.NumberSelector(selector.NumberSelectorConfig(
     min=MIN_INTERVAL, max=MAX_INTERVAL, step=10, unit_of_measurement="s", mode=selector.NumberSelectorMode.BOX))
 URL_SELECTOR = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.URL))
@@ -74,18 +71,15 @@ class FamilyListsOptionsFlow(OptionsFlow):
         return self.async_show_menu(step_id="init", menu_options=["lists", "web", "keys"])
 
     async def async_step_lists(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Only the AI task. Which lists are shown where is chosen in the panel (Lists → Settings)."""
         opts = self._opts()
         if user_input is not None:
-            opts[CONF_EXCLUDED] = sorted({e for e in user_input.get(CONF_EXCLUDED, []) if e.startswith("todo.")})
-            opts[CONF_MAX_CATEGORIES] = int(user_input.get(CONF_MAX_CATEGORIES, DEFAULT_MAX_CATEGORIES))
             if user_input.get(CONF_AI_TASK):
                 opts[CONF_AI_TASK] = user_input[CONF_AI_TASK]
             else:
                 opts.pop(CONF_AI_TASK, None)
             return self.async_create_entry(data=opts)
         schema = vol.Schema({
-            vol.Optional(CONF_EXCLUDED, default=opts.get(CONF_EXCLUDED, [])): TODO_MULTI,
-            vol.Required(CONF_MAX_CATEGORIES, default=opts.get(CONF_MAX_CATEGORIES, DEFAULT_MAX_CATEGORIES)): MAX_SELECTOR,
             vol.Optional(CONF_AI_TASK, description={"suggested_value": opts.get(CONF_AI_TASK)}): AI_SELECTOR,
         })
         return self.async_show_form(step_id="lists", data_schema=schema)

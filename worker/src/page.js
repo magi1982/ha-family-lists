@@ -205,10 +205,10 @@ export const APP_JS = `'use strict';
 })();
 `;
 
-export const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="#03a9f4"/><g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 30l6 6 10-12M20 56l6 6 10-12"/><path d="M46 31h30M46 57h30"/></g></svg>`;
+export const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"> <rect x="0" y="0" width="512" height="512" rx="112" fill="#121833"/> <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="34">  <path d="M86 158 l34 34 62 -70" stroke="#ff3b5c"/>  <path d="M86 284 l34 34 62 -70" stroke="#ff9a1f"/>  <circle cx="134" cy="400" r="40" stroke="#22d3ee" stroke-width="28"/>  <path d="M240 168 H420" stroke="#5d6478"/>  <path d="M240 294 H420" stroke="#5d6478"/>  <path d="M240 400 H420" stroke="#ffffff"/> </g> <path d="M430 40 l9 20 22 2 -17 14 5 22 -19 -12 -19 12 5 -22 -17 -14 22 -2z" fill="#ffd60a"/></svg>`;
 
 export const MANIFEST = JSON.stringify({
   name: 'Listen', short_name: 'Listen', start_url: '/', scope: '/', display: 'standalone',
-  background_color: '#fafafa', theme_color: '#03a9f4',
+  background_color: '#121833', theme_color: '#03a9f4',
   icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
 });

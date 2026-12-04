@@ -9,9 +9,9 @@ which creates categories from the knowledge base or an AI suggestion but never e
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import re
 import secrets
+from dataclasses import dataclass, field
 
 OTHER = "other"
 MIN_CATEGORIES = 5

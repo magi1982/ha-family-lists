@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+- **Settings page in the panel** (⚙, admins only): choose for every list *Off*, *HA* (panel only) or *HA + Web*
+  (also on the web page), set the order with arrows, search, category limit (5/10/15/20), web sync state and a link
+  to the connection settings.
+- Lists managed by Family Planer (chores, reminders) start switched off; other new lists start with *HA + Web*.
+  Lists left out in 0.1.0 stay off. Shopping lists come first by default.
+- **New panel look** (Home Assistant colours, light and dark): list chips wrap instead of being cut off, cards with
+  title, list groups with 54 px rows, long items wrap, dialogs as bottom sheets on phones. Checked at 390 px and desktop.
+- New logo (icon, logo, dark logo); the web page uses the same icon.
+- The options flow keeps only the AI task and the web connection; list choice moved to the panel.
+
 ## 0.1.0
 First release – the *Smart lists* module of Family Planer as its own integration, plus a secure web page.
 

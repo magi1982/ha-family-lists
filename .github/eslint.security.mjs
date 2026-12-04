@@ -10,7 +10,8 @@ export default [{
       localStorage: "readonly", location: "readonly", setTimeout: "readonly", clearTimeout: "readonly",
       setInterval: "readonly", navigator: "readonly", requestAnimationFrame: "readonly", fetch: "readonly",
       Response: "readonly", Request: "readonly", Headers: "readonly", URL: "readonly", crypto: "readonly",
-      TextEncoder: "readonly", TextDecoder: "readonly", atob: "readonly", console: "readonly" },
+      TextEncoder: "readonly", TextDecoder: "readonly", atob: "readonly", console: "readonly",
+      history: "readonly", CustomEvent: "readonly" },
   },
   plugins: { "no-unsanitized": nounsanitized },
   rules: {

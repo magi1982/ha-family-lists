@@ -24,7 +24,7 @@ def _manager(hass: HomeAssistant) -> FamilyLists | None:
 
 @callback
 def async_register(hass: HomeAssistant) -> None:
-    for handler in (ws_subscribe, ws_optimize, ws_assign, ws_categories, ws_sync_now):
+    for handler in (ws_subscribe, ws_optimize, ws_assign, ws_categories, ws_sync_now, ws_settings):
         websocket_api.async_register_command(hass, handler)
 
 
@@ -38,7 +38,8 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 
     @callback
     def forward() -> None:
-        connection.send_message(websocket_api.event_message(msg["id"], manager.snapshot()))
+        connection.send_message(websocket_api.event_message(
+            msg["id"], {**manager.snapshot(), "admin": bool(connection.user and connection.user.is_admin)}))
 
     connection.subscriptions[msg["id"]] = manager.add_listener(forward)
     connection.send_result(msg["id"])
@@ -99,3 +100,20 @@ async def ws_sync_now(hass: HomeAssistant, connection: websocket_api.ActiveConne
         return
     await manager.sync.async_run()
     connection.send_result(msg["id"], manager.sync.status())
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "family_lists/settings",
+    vol.Required("modes"): vol.All({ENTITY: vol.In(["off", "ha", "web"])}, vol.Length(max=500)),
+    vol.Required("order"): vol.All([ENTITY], vol.Length(max=500)),
+    vol.Required("max_categories"): vol.In([5, 10, 15, 20])})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_settings(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Which lists are shown where and in which order. Admins only."""
+    manager = _manager(hass)
+    if manager is None:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "not loaded")
+        return
+    await manager.async_save_settings({k: msg[k] for k in ("modes", "order", "max_categories")})
+    connection.send_result(msg["id"])

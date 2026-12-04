@@ -39,15 +39,21 @@ The sidebar now shows **Lists**.
 - **⇄ Move** an item to another category – the list remembers it for next time.
 - **Categories**: rename, reorder, add, delete. *Other* always stays last.
 - **Optimise**: sorts everything again and (if an AI task is set) asks the AI about unknown items. Runs in the background.
-- Top right: state of the web page (*in sync* / *error*); tap it to sync now.
+- Top right: state of the web page (*in sync* / *error*); tap it to sync now. ⚙ opens the settings (admins only).
 
 ## Settings
-*Settings → Devices & services → Family Lists → Configure*:
+**In the panel** (⚙ top right, admins only):
 
 | Setting | Meaning |
 |---|---|
-| **Leave out these lists** | Lists chosen here are neither sorted nor shown in the panel or on the web page. Everything else is included, new lists automatically. |
-| **Maximum categories per list** | 5–20. Rarely used categories are merged into *Other*. |
+| **Lists** | For every list: *Off* (nowhere), *HA* (panel only) or *HA + Web* (also on the web page). Arrows set the order; a search field helps with many lists. Lists of Family Planer (chores, reminders) start *Off*, other new lists *HA + Web*. |
+| **Maximum categories per list** | 5, 10, 15 or 20. Rarely used categories are merged into *Other*. |
+| **Web page** | State of the web sync, *Sync now*, and a link to the connection settings. |
+
+**In the integration** (*Settings → Devices & services → Family Lists → Configure*):
+
+| Setting | Meaning |
+|---|---|
 | **AI task** (optional) | Only for *Optimise*. The AI may only suggest category *names*; it can never trigger an action. |
 | **Web sync on** | Emergency switch: off stops every connection at once. |
 | **Address of the page** | Only `https://` with a domain name (no IP, port, path or login). |
@@ -107,7 +113,7 @@ Details and the review table: [SECURITY.md](SECURITY.md).
 
 ## Privacy
 - The web page stores only list names, item texts, categories and done flags – no names of people, no other data from your home.
-- Lists you leave out never leave Home Assistant.
+- Lists set to *Off* or *HA* never leave Home Assistant.
 - Diagnostics contain only counts and settings without keys, tokens, address or list contents.
 
 ## Development

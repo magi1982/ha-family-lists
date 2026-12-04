@@ -6,11 +6,11 @@ the only thing that can change in the house is the done/not-done status of an it
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
-from datetime import datetime, timedelta
 import json
 import logging
 import time
+from collections.abc import Callable
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import aiohttp
@@ -184,7 +184,7 @@ class WebSync:
             items = await self.manager.async_items(entity)
             if items is not None:
                 current[entity] = {i["uid"]: i.get("status") for i in items if isinstance(i.get("uid"), str)}
-        actions = protocol.plan_actions(done, undone, self.manager.ids, current, set(self.manager.entities()))
+        actions = protocol.plan_actions(done, undone, self.manager.ids, current, set(self.manager.web_entities()))
         for act in actions:
             try:
                 await self.hass.services.async_call(

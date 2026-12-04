@@ -2,21 +2,23 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
-from datetime import datetime, timedelta
 import json
 import logging
 import secrets
+from collections.abc import Callable
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_STATE_CHANGED
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import categories as cats
+from . import listsettings
 from .const import (
     AI_MAX_ITEMS,
     AI_TIMEOUT,
@@ -42,7 +44,7 @@ class FamilyLists:
         self.hass = hass
         self.entry = entry
         self._store: Store = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
-        self.data: dict[str, Any] = {"lists": {}, "ids": {}}
+        self.data: dict[str, Any] = {"lists": {}, "ids": {}, "settings": {}}
         self.ids = IdMap()
         self.maps: dict[str, dict[str, str]] = {}
         self._items: dict[str, tuple[datetime, list[dict]]] = {}
@@ -64,15 +66,49 @@ class FamilyLists:
         return {e for e in self.entry.options.get(CONF_EXCLUDED, []) if isinstance(e, str)}
 
     @property
-    def max_categories(self) -> int:
-        return cats.clamp_max(self.entry.options.get(CONF_MAX_CATEGORIES, DEFAULT_MAX_CATEGORIES))
+    def settings(self) -> dict[str, Any]:
+        return self.data.setdefault("settings", {})
 
-    def entities(self) -> list[str]:
-        """Every to-do list in Home Assistant except the excluded ones (new lists are included automatically)."""
-        return sorted(e for e in self.hass.states.async_entity_ids("todo") if e not in self.excluded)
+    @property
+    def max_categories(self) -> int:
+        stored = self.settings.get("max_categories")
+        return cats.clamp_max(stored if stored else self.entry.options.get(CONF_MAX_CATEGORIES, DEFAULT_MAX_CATEGORIES))
+
+    def _platform(self, entity: str) -> str | None:
+        ent = er.async_get(self.hass).async_get(entity)
+        return ent.platform if ent else None
+
+    def mode(self, entity: str) -> str:
+        """off / ha (panel) / web (panel + web page). Lists of the Family Planer start switched off."""
+        return listsettings.mode_of(self.settings, entity, self._platform(entity), entity in self.excluded)
 
     def all_entities(self) -> list[str]:
-        return sorted(self.hass.states.async_entity_ids("todo"))
+        """Every to-do list in Home Assistant, in the chosen order."""
+        ents = list(self.hass.states.async_entity_ids("todo"))
+        return listsettings.ordered(ents, {e: self.label(e) for e in ents}, self.settings.get("order") or [])
+
+    def entities(self) -> list[str]:
+        """Lists shown in the panel (mode ha or web), in the chosen order. New lists follow the default mode."""
+        return [e for e in self.all_entities() if self.mode(e) != "off"]
+
+    def web_entities(self) -> list[str]:
+        return [e for e in self.all_entities() if self.mode(e) == "web"]
+
+    async def async_save_settings(self, data: dict) -> None:
+        """Settings from the panel (admins only, checked in the websocket handler)."""
+        known = set(self.hass.states.async_entity_ids("todo"))
+        clean = listsettings.clean(data, known)
+        # keep modes of lists that are unavailable right now
+        modes = {e: m for e, m in (self.settings.get("modes") or {}).items() if e not in known}
+        modes.update(clean["modes"])
+        self.data["settings"] = {"modes": modes, "order": clean["order"], "max_categories": clean["max_categories"]}
+        for lst in self.data["lists"].values():
+            lst["max_categories"] = clean["max_categories"]
+        self.changed()
+        for entity in self.entities():
+            self.hass.async_create_task(self.async_refresh(entity))
+        if self.sync is not None:
+            self.sync.schedule(1)
 
     def _list(self, entity: str) -> dict:
         lst = self.data["lists"].get(entity)
@@ -88,6 +124,8 @@ class FamilyLists:
         if isinstance(stored, dict):
             lists = stored.get("lists")
             self.data["lists"] = lists if isinstance(lists, dict) else {}
+            settings = stored.get("settings")
+            self.data["settings"] = settings if isinstance(settings, dict) else {}
             self.ids = IdMap.load(stored.get("ids"))
 
     @callback
@@ -145,7 +183,7 @@ class FamilyLists:
             return
         if event.data.get("new_state") is None or event.data.get("old_state") is None:
             self.changed(save=False)  # a list appeared or disappeared
-        if entity in self.excluded:
+        if self.mode(entity) == "off":
             return
         if cancel := self._timers.pop(entity, None):
             cancel()
@@ -306,17 +344,33 @@ class FamilyLists:
                 "id": entity, "name": self.label(entity),
                 "icon": (st.attributes.get("icon") if st else None) or "mdi:format-list-checks",
                 "available": bool(st and st.state not in ("unavailable", "unknown")),
+                "open": int(st.state) if st and st.state.isdigit() else None,
                 "categories": [{"id": c["id"], "name": c["name"], "icon": c.get("icon")} for c in lst["categories"]],
                 "map": self.maps.get(entity, {}), "max_categories": self.max_categories,
                 "busy": entity in self._busy, "opt_result": self._opt_result.get(entity),
             })
         return {"lists": out, "lang": self.lang,
-                "sync": self.sync.status() if self.sync is not None else {"state": "off"}}
+                "sync": self.sync.status() if self.sync is not None else {"state": "off"},
+                "settings": self.settings_view()}
+
+    def settings_view(self) -> dict[str, Any]:
+        rows = []
+        for entity in self.all_entities():
+            st = self.hass.states.get(entity)
+            try:
+                open_items = int(st.state) if st else None
+            except (TypeError, ValueError):
+                open_items = None
+            rows.append({"id": entity, "name": self.label(entity), "mode": self.mode(entity), "open": open_items,
+                         "icon": (st.attributes.get("icon") if st else None) or "mdi:format-list-checks",
+                         "managed": (self._platform(entity) or "") in listsettings.OFF_PLATFORMS})
+        return {"lists": rows, "max_categories": self.max_categories,
+                "web_ready": bool(self.sync is not None and self.sync.cfg is not None)}
 
     async def async_web_lists(self) -> list[dict]:
         """Everything the web may see: shared lists with their items and categories."""
         out = []
-        for entity in self.entities():
+        for entity in self.web_entities():
             items = await self.async_items(entity, max_age=ITEMS_CACHE_SECONDS)
             if items is None:
                 continue  # unavailable lists are skipped, never emptied

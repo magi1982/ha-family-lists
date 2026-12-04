@@ -40,15 +40,21 @@ In der Seitenleiste erscheint **Listen**.
 - **⇄ Verschieben** in eine andere Kategorie – die Liste merkt es sich fürs nächste Mal.
 - **Kategorien**: umbenennen, sortieren, hinzufügen, löschen. *Sonstiges* bleibt immer zuletzt.
 - **Optimieren**: sortiert alles neu und fragt (wenn eine KI-Aufgabe gewählt ist) die KI nach unbekannten Einträgen. Läuft im Hintergrund.
-- Oben rechts: Zustand der Webseite (*synchron* / *Fehler*); antippen synchronisiert sofort.
+- Oben rechts: Zustand der Webseite (*synchron* / *Fehler*); antippen synchronisiert sofort. ⚙ öffnet die Einstellungen (nur Admins).
 
 ## Einstellungen
-*Einstellungen → Geräte & Dienste → Family Lists → Konfigurieren*:
+**Im Panel** (⚙ oben rechts, nur Admins):
 
 | Einstellung | Bedeutung |
 |---|---|
-| **Diese Listen auslassen** | Hier gewählte Listen werden weder sortiert noch im Panel oder auf der Webseite gezeigt. Alles andere ist dabei, neue Listen automatisch. |
-| **Höchstens Kategorien pro Liste** | 5–20. Selten gebrauchte Kategorien werden in *Sonstiges* zusammengefasst. |
+| **Listen** | Pro Liste: *Aus* (nirgends), *HA* (nur im Panel) oder *HA + Web* (auch auf der Webseite). Pfeile legen die Reihenfolge fest; bei vielen Listen hilft das Suchfeld. Listen des Family Planers (Ämtli, Erinnerungen) starten mit *Aus*, andere neue Listen mit *HA + Web*. |
+| **Höchstens Kategorien pro Liste** | 5, 10, 15 oder 20. Selten gebrauchte Kategorien werden in *Sonstiges* zusammengefasst. |
+| **Webseite** | Zustand des Web-Syncs, *Jetzt synchronisieren* und ein Link zu den Verbindungseinstellungen. |
+
+**In der Integration** (*Einstellungen → Geräte & Dienste → Family Lists → Konfigurieren*):
+
+| Einstellung | Bedeutung |
+|---|---|
 | **KI-Aufgabe** (optional) | Nur für *Optimieren*. Die KI darf nur Kategorie*namen* vorschlagen; sie kann nie eine Aktion auslösen. |
 | **Web-Sync an** | Notschalter: Aus stoppt sofort jede Verbindung. |
 | **Adresse der Seite** | Nur `https://` mit Domainnamen (keine IP, kein Port, Pfad oder Login). |
@@ -108,7 +114,7 @@ Details und die Prüftabelle: [SECURITY.md](SECURITY.md).
 
 ## Datenschutz
 - Auf der Webseite liegen nur Listennamen, Einträge, Kategorien und Erledigt-Status – keine Personennamen, keine anderen Daten aus deinem Haus.
-- Ausgelassene Listen verlassen Home Assistant nie.
+- Listen auf *Aus* oder *HA* verlassen Home Assistant nie.
 - Die Diagnose enthält nur Zahlen und Einstellungen ohne Schlüssel, Token, Adresse oder Listeninhalte.
 
 ## Entwicklung

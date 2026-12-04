@@ -26,8 +26,9 @@ const LABELS = {
     category_colors: ['Kategorie-Farben', 'Leer = wie in den Einstellungen. Icon = farbiger Kreis, Karte = auch der Hintergrund.'],
     hide_done_after: ['Erledigte ausblenden nach', 'Leer = wie in den Einstellungen. So lange bleibt ein abgehakter Eintrag sichtbar.'],
     show_checkbox: ['Kreis zum Abhaken zeigen', 'Standard aus: die ganze Zeile antippen.'],
+    item_button: ['Knopf pro Eintrag', 'Bearbeiten = Text korrigieren (z. B. nach Alexa), Verschieben = andere Kategorie.'],
     page_background: ['Seitenhintergrund des Designs', 'Zeigt Sterne/Verläufe des Designs hinter der Karte. Aus = Hintergrund der Ansicht bleibt sichtbar.'],
-    o: { auto: 'Automatisch', transparent: 'Transparent', card: 'Kartenfarbe', '': 'Wie Einstellungen', ha: 'Standard', light: 'Hell', dark: 'Dunkel', rainbow: 'Regenbogen', space: 'Weltall', planer: 'Wie Family Planer', standard: 'Standard', glass: 'Glas', off: 'Aus', icon: 'Icon', cardc: 'Karte', 0: 'Sofort', 3: '3 s', 5: '5 s', 10: '10 s', '-1': 'Nie' },
+    o: { edit: 'Bearbeiten', move: 'Verschieben', both: 'Beide', none: 'Keiner', auto: 'Automatisch', transparent: 'Transparent', card: 'Kartenfarbe', '': 'Wie Einstellungen', ha: 'Standard', light: 'Hell', dark: 'Dunkel', rainbow: 'Regenbogen', space: 'Weltall', planer: 'Wie Family Planer', standard: 'Standard', glass: 'Glas', off: 'Aus', icon: 'Icon', cardc: 'Karte', 0: 'Sofort', 3: '3 s', 5: '5 s', 10: '10 s', '-1': 'Nie' },
   },
   en: {
     list: ['Only this list', 'Empty = all lists set to “HA” or “HA + Web” in Family Lists.'],
@@ -47,8 +48,9 @@ const LABELS = {
     category_colors: ['Category colours', 'Empty = as in the settings. Icon = coloured circle, Card = the background too.'],
     hide_done_after: ['Hide done items after', 'Empty = as in the settings. How long a ticked item stays visible.'],
     show_checkbox: ['Show tick circle', 'Default off: tap the whole row.'],
+    item_button: ['Button per item', 'Edit = fix the text (e.g. after a voice assistant), Move = other category.'],
     page_background: ['Page background of the design', 'Shows stars/gradients of the design behind the card. Off = the view background stays visible.'],
-    o: { auto: 'Automatic', transparent: 'Transparent', card: 'Card colour', '': 'As in settings', ha: 'Standard', light: 'Light', dark: 'Dark', rainbow: 'Rainbow', space: 'Space', planer: 'Like Family Planer', standard: 'Standard', glass: 'Glass', off: 'Off', icon: 'Icon', cardc: 'Card', 0: 'At once', 3: '3 s', 5: '5 s', 10: '10 s', '-1': 'Never' },
+    o: { edit: 'Edit', move: 'Move', both: 'Both', none: 'None', auto: 'Automatic', transparent: 'Transparent', card: 'Card colour', '': 'As in settings', ha: 'Standard', light: 'Light', dark: 'Dark', rainbow: 'Rainbow', space: 'Space', planer: 'Like Family Planer', standard: 'Standard', glass: 'Glass', off: 'Off', icon: 'Icon', cardc: 'Card', 0: 'At once', 3: '3 s', 5: '5 s', 10: '10 s', '-1': 'Never' },
   },
 };
 
@@ -91,6 +93,7 @@ class FamilyListsCard extends HTMLElement {
         { name: 'style', selector: { select: { mode: 'dropdown', options: ['', 'standard', 'transparent', 'glass'].map((v) => ({ value: v, label: L.o[v] })) } } },
         { name: 'category_colors', selector: { select: { mode: 'dropdown', options: [['', ''], ['off', 'off'], ['icon', 'icon'], ['card', 'cardc']].map(([v, k]) => ({ value: v, label: L.o[k] })) } } },
         { name: 'hide_done_after', selector: { select: { mode: 'dropdown', options: [['', ''], [0, 0], [3, 3], [5, 5], [10, 10], [-1, '-1']].map(([v, k]) => ({ value: v === '' ? '' : String(v), label: L.o[k] })) } } },
+        { name: 'item_button', selector: { select: { mode: 'dropdown', options: ['edit', 'move', 'both', 'none'].map((v) => ({ value: v, label: L.o[v] })) } } },
         { name: 'columns', selector: { select: { mode: 'dropdown', options: ['auto', '1', '2', '3'].map((v) => ({ value: v, label: L.o[v] || v })) } } },
         { name: 'background', selector: { select: { mode: 'dropdown', options: ['transparent', 'card'].map((v) => ({ value: v, label: L.o[v] })) } } },
         { name: 'height', selector: { text: {} } },

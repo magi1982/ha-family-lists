@@ -533,7 +533,10 @@ class FamilyListsView extends HTMLElement {
       onclick: () => { this._toggle(i); this._flashA11y(i, !done); },
       onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._toggle(i); this._flashA11y(i, !done); } } },
     disp.checkbox ? h('span', { class: 'cb' }) : h('span', { class: 'dot' }), h('span', { class: 'tx' }, i.summary));
-    if (!done) row.append(h('button', { class: 'ib', title: T.move, 'aria-label': T.move, onclick: (e) => { e.stopPropagation(); this._move = i.summary; this._render(); } }, icon('mdi:swap-horizontal')));
+    // panel: edit + move; card: option item_button (default edit – e.g. fix what a voice assistant misheard)
+    const btns = this._panel ? 'both' : (this._cfg.item_button || 'edit');
+    if (!done && (btns === 'edit' || btns === 'both')) row.append(h('button', { class: 'ib', title: T.rename, 'aria-label': `${T.rename}: ${i.summary}`, onclick: (e) => { e.stopPropagation(); this._rename = { uid: i.uid, text: i.summary }; this._render(); } }, icon('mdi:pencil-outline')));
+    if (!done && (btns === 'move' || btns === 'both')) row.append(h('button', { class: 'ib', title: T.move, 'aria-label': T.move, onclick: (e) => { e.stopPropagation(); this._move = i.summary; this._render(); } }, icon('mdi:swap-horizontal')));
     if (fading) row.append(h('span', { class: 'prog' }));
     return row;
   }
@@ -677,8 +680,23 @@ class FamilyListsView extends HTMLElement {
 
   _dialog() {
     const T = this.T; const l = this._cur(); if (!l || this._view !== 'lists') return null;
-    const close = (e) => { if (e.target === e.currentTarget) { this._move = null; this._edit = null; this._store = null; this._render(); } };
+    const close = (e) => { if (e.target === e.currentTarget) { this._move = null; this._edit = null; this._store = null; this._rename = null; this._render(); } };
     const cancel = () => { this._move = null; this._edit = null; this._store = null; this._render(); };
+    if (this._rename) {
+      const R = this._rename;
+      const save = () => {
+        const v = (R.text || '').trim().slice(0, 255);
+        this._rename = null; this._render();
+        if (v && v !== R.orig) this._svc('update_item', { item: R.uid, rename: v });
+      };
+      if (R.orig == null) R.orig = R.text;
+      setTimeout(() => { const el = this.shadowRoot.querySelector('[data-key="rename"]'); if (el && this.shadowRoot.activeElement !== el) { el.focus(); el.select(); } }, 0);
+      return h('div', { class: 'ov', onclick: (e) => { if (e.target === e.currentTarget) { this._rename = null; this._render(); } } }, h('div', { class: 'dlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': T.renameT },
+        h('h3', null, T.renameT), h('div', { class: 'sub' }, T.renameD),
+        h('input', { class: 'inp', style: { width: '100%', 'margin-top': '8px' }, value: R.text, maxlength: '255', 'data-key': 'rename', enterkeyhint: 'done', 'aria-label': T.renameT,
+          oninput: (e) => { R.text = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { this._rename = null; this._render(); } } }),
+        h('div', { class: 'ea' }, h('span', { class: 'sp' }), h('button', { class: 'b', onclick: () => { this._rename = null; this._render(); } }, T.cancel), h('button', { class: 'b p', onclick: save }, T.save))));
+    }
     if (this._move) {
       return h('div', { class: 'ov', onclick: close }, h('div', { class: 'dlg', role: 'dialog', 'aria-modal': 'true' },
         h('h3', null, T.move), h('div', { class: 'sub' }, this._move),

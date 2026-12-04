@@ -38,6 +38,7 @@ export const TXT = {
     resetNames: 'Namen auf Standard zurücksetzen', apply: 'Anwenden', applied: 'Laden-Reihenfolge angewendet.',
     iconColor: 'Icon & Farbe', autoColor: 'Automatisch', ticked: '„{i}“ erledigt', unticked: '„{i}“ wieder offen',
     pairBtn: 'Handy koppeln', pairT: 'Handy koppeln', pairD: 'Scanne den QR-Code mit der Kamera des Handys. Der Code gilt einmal und 10 Minuten.',
+    rename: 'Text ändern', renameT: 'Eintrag bearbeiten', renameD: 'Text korrigieren, z. B. wenn Alexa etwas falsch verstanden hat.',
     pairNameD: 'Wie soll das Gerät heissen? So erkennst du es später unter „Gekoppelte Geräte“.', pairMake: 'Code erstellen',
     clearing: 'Lösche {n} erledigte …', cleared: '{n} erledigte gelöscht.', clearPart: '{n} gelöscht, {m} konnten nicht gelöscht werden.',
     pairOr: 'Oder auf der Webseite eingeben:', pairLeft: 'Noch {m}:{s}', pairGone: 'Abgelaufen', pairNew: 'Neuer Code', pairName: 'Name des Geräts',
@@ -85,6 +86,7 @@ export const TXT = {
     resetNames: 'Reset names to default', apply: 'Apply', applied: 'Store order applied.',
     iconColor: 'Icon & colour', autoColor: 'Automatic', ticked: '“{i}” done', unticked: '“{i}” open again',
     pairBtn: 'Pair phone', pairT: 'Pair a phone', pairD: 'Scan the QR code with the phone camera. The code works once and for 10 minutes.',
+    rename: 'Edit text', renameT: 'Edit item', renameD: 'Fix the text, e.g. when a voice assistant got it wrong.',
     pairNameD: 'What should the device be called? That is how you find it later under “Paired devices”.', pairMake: 'Create code',
     clearing: 'Removing {n} done items …', cleared: '{n} done items removed.', clearPart: '{n} removed, {m} could not be removed.',
     pairOr: 'Or enter it on the web page:', pairLeft: '{m}:{s} left', pairGone: 'Expired', pairNew: 'New code', pairName: 'Device name',
@@ -107,7 +109,7 @@ export const CARD_DEFAULTS = Object.freeze({
   list: '', start_list: '', show_tabs: true, show_sync_status: true, compact: false, show_add: true,
   show_tools: true, show_done: true, columns: 'auto', background: 'transparent', height: '100%',
   theme: '', style: '', theme_picker: true, category_colors: '', hide_done_after: '', show_checkbox: false,
-  page_background: false,
+  page_background: false, item_button: 'edit',
 });
 const THEMES_OK = ['ha', 'light', 'dark', 'rainbow', 'space', 'planer'];
 const STYLES_OK = ['standard', 'transparent', 'glass'];
@@ -122,6 +124,7 @@ export function cardConfig(raw) {
   if ([0, 3, 5, 10, -1].includes(c.hide_done_after)) out.hide_done_after = c.hide_done_after;
   if (c.hide_done_after === 'never') out.hide_done_after = -1;
   if (['auto', '1', '2', '3', 1, 2, 3].includes(c.columns)) out.columns = String(c.columns);
+  if (['edit', 'move', 'both', 'none'].includes(c.item_button)) out.item_button = c.item_button;
   if (['transparent', 'card'].includes(c.background)) out.background = c.background;
   if (typeof c.height === 'string' && /^(auto|\d{1,4}(\.\d+)?(px|vh|%|dvh|svh))$/.test(c.height.trim())) out.height = c.height.trim();
   return out;

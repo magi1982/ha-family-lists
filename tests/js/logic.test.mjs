@@ -72,3 +72,9 @@ test('a ticked item keeps its place while it fades, even if the list moves it to
   // without the remembered position the old behaviour (B last) stays possible
   assert.deepEqual(groupItems(list, after, new Set(['2'])).sections[0].items.map((i) => i.summary), ['A', 'C', 'B']);
 });
+
+test('card option item_button', () => {
+  assert.equal(cardConfig({}).item_button, 'edit');
+  assert.equal(cardConfig({ item_button: 'move' }).item_button, 'move');
+  assert.equal(cardConfig({ item_button: '<b>' }).item_button, 'edit');
+});

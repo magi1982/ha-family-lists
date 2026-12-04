@@ -85,6 +85,7 @@ height: 100vh         # in einer Kiosk-Panel-Ansicht den Bildschirm füllen
 | `hide_done_after` | – | Sekunden, die ein abgehakter Eintrag sichtbar bleibt: `0`, `3`, `5`, `10` oder `-1` (nie). Leer = Einstellung. |
 | `show_checkbox` | `false` | Runden Häkchen-Kreis vor jedem Eintrag zeigen. |
 | `page_background` | `false` | Seitenhintergrund des Designs hinter der Karte. |
+| `item_button` | `edit` | Knopf pro Eintrag: `edit` (Text korrigieren, z. B. nach Alexa), `move` (andere Kategorie), `both` oder `none`. Im Panel immer beide. |
 
 Die Karte zeigt nie die Einstellungsseite; die Listen wählst du im Panel (⚙).
 

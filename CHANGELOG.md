@@ -7,6 +7,8 @@
   single `remove_completed_items` call failed for many items, so nothing was removed and the items came back.
 - A ticked item stays in its place while it fades out (some lists move completed items to the end).
 - The flash and progress bar no longer start again when the list refreshes during the delay (panel, card and web page).
+- **Edit an item's text** (✏️): fix what a voice assistant misheard. In the dashboard card it replaces the move button
+  (new option `item_button`: `edit`, `move`, `both`, `none`); the panel shows both.
 - *Pair phone* asks for the device name first (required, no suggestion); the name is shown under *Paired devices*.
 
 ## 0.4.0

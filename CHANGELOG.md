@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- `worker/dist/worker.js`: the whole Worker as one file to paste into the Cloudflare dashboard (no Node.js needed); a test runs it against a D1-like SQLite database.
+- README: setup in the Cloudflare dashboard (way A) next to wrangler (way B).
+
 ## 0.2.0
 - **Settings page in the panel** (⚙, admins only): choose for every list *Off*, *HA* (panel only) or *HA + Web*
   (also on the web page), set the order with arrows, search, category limit (5/10/15/20), web sync state and a link

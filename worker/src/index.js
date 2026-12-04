@@ -12,7 +12,7 @@ import { D1Store, MAX_BODY, changesAnswer, itemIndex, pageView, staleChanges, va
 import { APP_CSS, APP_JS, ICON_SVG, INDEX_HTML, MANIFEST } from './page.js';
 
 const RATE_PER_MINUTE = 120;
-const enc = new TextEncoder();
+const utf8 = new TextEncoder();
 
 const BASE_HEADERS = {
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
@@ -79,7 +79,7 @@ async function handleSync(request, url, cfg, store) {
     const state = await store.getState();
     answer = changesAnswer(state && state.snapshot, await store.listChanges());
   }
-  const out = enc.encode(JSON.stringify(answer));
+  const out = utf8.encode(JSON.stringify(answer));
   return respond(out, 200, 'application/json; charset=utf-8', await signResponse(cfg.keyRes, sig.nonce, 200, out));
 }
 
@@ -108,7 +108,7 @@ async function handleUser(request, url, user, store) {
   if (method === 'POST' && path === '/api/check') {
     if (!sameOrigin(request, url)) return fail(403, 'origin');
     const now = Math.floor(Date.now() / 1000);
-    if ((await store.hit((await sha256Hex(enc.encode(user.email))).slice(0, 16), now)) > RATE_PER_MINUTE) return fail(429, 'rate');
+    if ((await store.hit((await sha256Hex(utf8.encode(user.email))).slice(0, 16), now)) > RATE_PER_MINUTE) return fail(429, 'rate');
     let check;
     try { check = validateCheck(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await readBody(request, 1024)))); } catch (e) { return fail(400, 'schema'); }
     const state = await store.getState();

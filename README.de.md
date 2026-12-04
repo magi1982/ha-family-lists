@@ -65,10 +65,32 @@ In der Seitenleiste erscheint **Listen**.
 Ein Diagnose-Sensor **Web-Sync** zeigt `Aus`, `Wartet`, `OK` oder `Fehler` (mit dem letzten Fehlercode, nie Inhalte).
 
 ## Webseite
-Die Seite läuft als Cloudflare Worker auf deiner eigenen Subdomain (z. B. `listen.example.org`). Du brauchst eine
-Domain bei Cloudflare und Node.js auf deinem Computer. Alle Befehle im Ordner `worker/`.
+Die Seite läuft als Cloudflare Worker auf deiner eigenen Subdomain (z. B. `listen.example.org`). Du brauchst nur eine
+Domain bei Cloudflare. **Weg A** geht ganz im Browser (Cloudflare-Dashboard), **Weg B** mit der Kommandozeile.
 
-### 1. Worker und Datenbank
+### Weg A – im Cloudflare-Dashboard (empfohlen, ohne Node.js)
+1. **Datenbank:** *Storage & Databases → D1 → Create*, Name `family-lists`. In der Datenbank *Console* öffnen,
+   den Inhalt von [`worker/schema.sql`](worker/schema.sql) einfügen und ausführen.
+2. **Worker:** *Workers & Pages → Create → Worker → „Hello World“*, Name `family-lists`, *Deploy*. Dann *Edit code*:
+   den ganzen Inhalt von [`worker/dist/worker.js`](worker/dist/worker.js) einfügen (alles ersetzen) und *Deploy*.
+3. **Datenbank verbinden:** Worker → *Settings → Bindings → Add → D1 database*, Variablenname `DB`, Datenbank `family-lists`.
+4. **Adresse:** Worker → *Settings → Domains & Routes → Add → Custom domain* → `listen.example.org`.
+   Bei `workers.dev` und *Preview URLs* auf **Disable** – die Seite soll nur unter deiner Subdomain (hinter Access) laufen.
+5. **Logs aus:** Worker → *Settings → Observability* → Logs aus (sie könnten Listentexte enthalten).
+6. **Cloudflare Access** wie unten in Schritt 2 (Service-Token, Anwendung, zwei Regeln).
+7. **Variablen:** Worker → *Settings → Variables and Secrets → Add*:
+   | Name | Typ | Wert |
+   |---|---|---|
+   | `ACCESS_TEAM_DOMAIN` | Text | `<team>.cloudflareaccess.com` |
+   | `ACCESS_AUD` | Text | AUD-Tag der Access-Anwendung |
+   | `SERVICE_TOKEN_CLIENT_ID` | Text | Client ID des Service-Tokens |
+   | `ALLOWED_EMAILS` | Secret | z. B. `anna@example.org,ben@example.org` |
+   | `KEY_REQUEST` | Secret | erster Schlüssel aus Home Assistant (Schritt 3 unten) |
+   | `KEY_RESPONSE` | Secret | zweiter Schlüssel aus Home Assistant |
+   Danach *Deploy*. Updates: neue `worker/dist/worker.js` einfügen und *Deploy* – Variablen bleiben.
+
+### Weg B – mit der Kommandozeile (wrangler)
+#### 1. Worker und Datenbank
 ```bash
 cd worker
 npm install
@@ -81,7 +103,7 @@ In `wrangler.local.toml` unter `routes` deine Subdomain und die `database_id` ei
 npx wrangler d1 execute family-lists --remote --file=schema.sql -c wrangler.local.toml
 ```
 
-### 2. Cloudflare Access (Zero Trust)
+### 2. Cloudflare Access (Zero Trust) – für beide Wege
 1. *Zero Trust → Access → Service auth → Create service token* (z. B. „Home Assistant“). **Client ID** und **Client Secret** notieren.
 2. *Zero Trust → Access → Applications → Add → Self-hosted*, Domain = deine Subdomain (ganze Seite).
    - Policy 1 **Allow**: *Emails* = die Adresse(n) der Personen, die die Listen sehen dürfen. Login per Einmal-Code oder Google/Apple. Sitzung z. B. 30 Tage.
@@ -89,7 +111,7 @@ npx wrangler d1 execute family-lists --remote --file=schema.sql -c wrangler.loca
 3. Den **Application Audience (AUD) Tag** der Anwendung und deine Team-Domain (`<team>.cloudflareaccess.com`) in
    `wrangler.local.toml` eintragen (`ACCESS_AUD`, `ACCESS_TEAM_DOMAIN`), die Client ID des Service-Tokens bei `SERVICE_TOKEN_CLIENT_ID`.
 
-### 3. Schlüssel und Secrets
+### 3. Schlüssel und Secrets – für beide Wege
 In Home Assistant: *Family Lists → Konfigurieren → Webseite*: einschalten, Adresse und Service-Token eintragen, senden.
 Home Assistant zeigt jetzt **einmal** zwei Schlüssel. Hinterlege sie als Secrets, zusammen mit den erlaubten E-Mail-Adressen:
 ```bash

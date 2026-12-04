@@ -60,7 +60,7 @@
       },
       "show_keys": {
         "title": "Store these keys now",
-        "description": "The keys are shown **only once**. Store them as Worker secrets, then click Submit:\n\n`npx wrangler secret put KEY_REQUEST`\n```\n{key_request}\n```\n`npx wrangler secret put KEY_RESPONSE`\n```\n{key_response}\n```\nNever put them in a file in the repository."
+        "description": "The keys are shown **only once**. In Cloudflare open your Pages project (or Worker) → *Settings → Variables and Secrets* and add two secrets, then click Submit:\n\n`KEY_REQUEST`\n```\n{key_request}\n```\n`KEY_RESPONSE`\n```\n{key_response}\n```\nAfterwards redeploy once (*Deployments → Retry deployment*). Never put the keys in a file in the repository."
       }
     },
     "error": {

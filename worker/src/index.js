@@ -32,6 +32,7 @@ const BASE_HEADERS = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Resource-Policy': 'same-origin',
   'Cache-Control': 'no-store',
+  'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai',
 };
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; "
   + "base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -156,6 +157,7 @@ function asset(request, url) {
   if (path === '/app.css') return respond(APP_CSS, 200, 'text/css; charset=utf-8');
   if (path === '/icon.svg') return respond(ICON_SVG, 200, 'image/svg+xml');
   if (path === '/manifest.webmanifest') return respond(MANIFEST, 200, 'application/manifest+json');
+  if (path === '/robots.txt') return respond('User-agent: *\nDisallow: /\n', 200, 'text/plain; charset=utf-8');
   return null;
 }
 

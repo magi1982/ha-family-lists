@@ -14,8 +14,8 @@ secure web page** (Cloudflare), where family members without Home Assistant acce
 | **Categories** | Built-in knowledge (German/English: groceries, drugstore, household, tools, screws, paint, garden …), learns from every move, at most 5–20 categories per list, optional AI for unknown items. |
 | **Panel** | Sidebar entry *Family Lists*: tabs per list, add, tick off, move, edit categories, optimise. Follows the HA theme (light/dark), works on phones. |
 | **Dashboard card** | `custom:family-lists-card` – the same lists for dashboards and kiosk tablets. |
-| **Web page** | Optional. Cloudflare Worker behind Cloudflare Access. Mobile first, light/dark, installable on the home screen. Only ticking off – no adding. |
-| **Requirements** | Home Assistant 2026.3 or newer. No Python packages. Web page: a domain on Cloudflare (free plan is enough). |
+| **Web page** | Optional. Cloudflare Pages on your own subdomain. Phones are paired once with a QR code from the panel – no account, no password. Mobile first, the same designs, installable on the home screen. Only ticking off – no adding. |
+| **Requirements** | Home Assistant 2026.3 or newer. No Python packages. Web page: a free Cloudflare account and a (sub)domain at any DNS provider. |
 
 ## Contents
 - [Installation](#installation)
@@ -26,6 +26,7 @@ secure web page** (Cloudflare), where family members without Home Assistant acce
 - [How the web sync is secured](#how-the-web-sync-is-secured)
 - [Privacy](#privacy)
 - [Development](#development)
+- [Credits](#credits)
 
 ## Installation
 1. HACS → ⋮ → *Custom repositories* → `https://github.com/magi1982/ha-family-lists`, type *Integration*.
@@ -37,10 +38,17 @@ The sidebar now shows **Family Lists** (in German: **Family Listen**).
 ## Panel
 - **Tabs** for every list with the number of open items; the last chosen list is remembered.
 - **Add** an item at the top; it is sorted at once.
-- **Tap** an item to tick it off; *Done* shows ticked items, *Clear done* removes them.
+- **Tap** an item to tick it off – no checkbox needed. The row stays struck through with a short progress bar
+  (default 5 s, see *Hide done items after*), then moves to *Done*. Tap again in that time to undo.
 - **⇄ Move** an item to another category – the list remembers it for next time.
-- **Categories**: rename, reorder, add, delete. *Other* always stays last.
+- **Categories**: rename, reorder, add, delete, pick an **icon and colour** (48 icons). *Other* always stays last.
+- **Store order** for grocery lists: the 16 categories in the order of a Swiss supermarket (flowers, fruit & veg,
+  bread … frozen, drugstore, household, pets, other). New grocery lists get it automatically; lists you changed by hand
+  only via *Apply store order*, with a before/after preview. Empty categories are hidden, the order stays.
 - **Optimise**: sorts everything again and (if an AI task is set) asks the AI about unknown items. Runs in the background.
+- **Design** (🎨 top right): *Standard* (follows Home Assistant), *Light*, *Dark*, *Rainbow*, *Space*, each as
+  *Standard*, *Transparent* or *Glass* – the same designs as Family Planer. The choice is saved **per Home Assistant user**.
+- **Pair phone** (📱 top right, every user): QR code for the web page, see [Web page](#web-page).
 - Top right: state of the web page (*in sync* / *error*); tap it to sync now. ⚙ opens the settings (admins only).
 
 ## Dashboard card
@@ -68,6 +76,13 @@ height: 100vh         # fill the screen in a kiosk panel view
 | `columns` | `auto` | Categories in `auto`, `1`, `2` or `3` columns. |
 | `background` | `transparent` | `transparent` (suits a dark view background) or `card`. |
 | `height` | `100%` | `100%` in a panel view, `100vh` in a kiosk, or e.g. `600px`. |
+| `theme` | – | Fix the design: `ha`, `light`, `dark`, `rainbow`, `space`. Empty = choice of the user / default. |
+| `style` | – | `standard`, `transparent` or `glass`. |
+| `theme_picker` | `true` | 🎨 button in the card. |
+| `category_colors` | – | `off`, `icon` or `card` (tinted card with a large watermark icon). Empty = setting. |
+| `hide_done_after` | – | Seconds a ticked item stays visible: `0`, `3`, `5`, `10` or `-1` (never hide). Empty = setting. |
+| `show_checkbox` | `false` | Show a round checkbox in front of every item. |
+| `page_background` | `false` | Paint the design's page background behind the card. |
 
 The card never shows the settings page; lists are chosen in the panel (⚙).
 
@@ -77,8 +92,13 @@ The card never shows the settings page; lists are chosen in the panel (⚙).
 | Setting | Meaning |
 |---|---|
 | **Lists** | For every list: *Off* (nowhere), *HA* (panel only) or *HA + Web* (also on the web page). Arrows set the order; a search field helps with many lists. Lists of Family Planer (chores, reminders) start *Off*, other new lists *HA + Web*. |
-| **Maximum categories per list** | 5, 10, 15 or 20. Rarely used categories are merged into *Other*. |
+| **Default design** | Design and style for everyone who has not picked one, or *Like Family Planer*. |
+| **Category colours** | *Off*, *Icon* (coloured icon) or *Card* (tinted card with watermark icon). |
+| **Hide done items after** | *At once*, 3 s, 5 s, 10 s or *Never* (done items stay in place, struck through). |
+| **Maximum categories per list** | 5, 10, 15 or 20. Rarely used categories are merged in a sensible order. |
+| **Store order for groceries** | On/off. |
 | **Web page** | State of the web sync, *Sync now*, and a link to the connection settings. |
+| **Paired devices** | Phones and computers that may open the web page; remove one or all (works at once). *Sign out when unused*: never, 7, 30, 90 days, 6 months or 1 year. |
 
 **In the integration** (*Settings → Devices & services → Family Lists → Configure*):
 
@@ -87,95 +107,90 @@ The card never shows the settings page; lists are chosen in the panel (⚙).
 | **AI task** (optional) | Only for *Optimise*. The AI may only suggest category *names*; it can never trigger an action. |
 | **Web sync on** | Emergency switch: off stops every connection at once. |
 | **Address of the page** | Only `https://` with a domain name (no IP, port, path or login). |
-| **Access service token** | Client ID and secret from Cloudflare Zero Trust. The secret is never shown again. |
+| **Access service token** (optional) | Only if you put Cloudflare Access in front instead of pairing codes. |
 | **Sync interval** | 30–900 s for fetching ticks. Changes in Home Assistant are sent within seconds. |
 | **Create new signing keys** | Creates two new keys (shown once). The old ones stop working immediately. |
 
 A diagnostic sensor **Web sync** shows `off`, `waiting`, `ok` or `error` (with the last error code, never content).
 
 ## Web page
-The page runs as a Cloudflare Worker on your own subdomain (e.g. `lists.example.org`). You only need a domain on
-Cloudflare. **Way A** works entirely in the browser (Cloudflare dashboard), **way B** uses the command line.
+The page runs on **Cloudflare Pages** (free) under your own subdomain, e.g. `lists.example.org`. Your domain can stay at
+any DNS provider – one CNAME record is enough. Phones are **paired once with a code** from Home Assistant; there are no
+accounts or passwords. Everything happens in the browser; no Node.js needed.
 
-### Way A – in the Cloudflare dashboard (recommended, no Node.js)
-1. **Database:** *Storage & Databases → D1 → Create*, name `family-lists`. Open its *Console*, paste the content of
-   [`worker/schema.sql`](worker/schema.sql) and run it.
-2. **Worker:** *Workers & Pages → Create → Worker → "Hello World"*, name `family-lists`, *Deploy*. Then *Edit code*:
-   paste the whole content of [`worker/dist/worker.js`](worker/dist/worker.js) (replace everything) and *Deploy*.
-3. **Connect the database:** Worker → *Settings → Bindings → Add → D1 database*, variable name `DB`, database `family-lists`.
-4. **Address:** Worker → *Settings → Domains & Routes → Add → Custom domain* → `lists.example.org`.
-   Set `workers.dev` and *Preview URLs* to **Disable** – the page should only run on your subdomain (behind Access).
-5. **Logs off:** Worker → *Settings → Observability* → logs off (they could contain list texts).
-6. **Cloudflare Access** as in step 2 below (service token, application, two policies).
-7. **Variables:** Worker → *Settings → Variables and Secrets → Add*:
-   | Name | Type | Value |
-   |---|---|---|
-   | `ACCESS_TEAM_DOMAIN` | Text | `<team>.cloudflareaccess.com` |
-   | `ACCESS_AUD` | Text | AUD tag of the Access application |
-   | `SERVICE_TOKEN_CLIENT_ID` | Text | Client ID of the service token |
-   | `ALLOWED_EMAILS` | Secret | e.g. `anna@example.org,ben@example.org` |
-   | `KEY_REQUEST` | Secret | first key from Home Assistant (step 3 below) |
-   | `KEY_RESPONSE` | Secret | second key from Home Assistant |
-   Then *Deploy*. Updates: paste the new `worker/dist/worker.js` and *Deploy* – the variables stay.
+### 1. Database
+*Storage & Databases → D1 → Create*, name `family-lists`. Open *Console*, paste the content of
+[`worker/schema.sql`](worker/schema.sql) and run it (safe to run again after an update).
 
-### Way B – with the command line (wrangler)
-#### 1. Worker and database
-```bash
-cd worker
-npm install
-cp wrangler.toml wrangler.local.toml          # wrangler.local.toml is git-ignored – real values only go there
-npx wrangler login
-npx wrangler d1 create family-lists           # copy the database_id into wrangler.local.toml
-```
-In `wrangler.local.toml` set your subdomain under `routes` and the `database_id`, then create the tables:
-```bash
-npx wrangler d1 execute family-lists --remote --file=schema.sql -c wrangler.local.toml
-```
+### 2. Pages project
+1. *Workers & Pages → Create → Pages → Import an existing Git repository* → GitHub → your fork of this repository
+   (or this repository). GitHub asks once to allow Cloudflare – give it access to **this repository only**.
+2. Project name e.g. `familylists`, production branch `main`, framework *None*, build command **empty**,
+   build output directory **`worker/dist`** → *Save and Deploy*. (The folder contains `_worker.js`; Pages runs it.)
+3. *Settings → Bindings → Add → D1 database*: variable name `DB`, database `family-lists`.
+4. *Custom domains → Set up a custom domain* → `lists.example.org` → *My DNS provider*. Cloudflare shows the CNAME
+   target (e.g. `familylists-abc.pages.dev`). Add this CNAME record at your DNS provider.
 
-### 2. Cloudflare Access (Zero Trust) – both ways
-1. *Zero Trust → Access → Service auth → Create service token* (e.g. "Home Assistant"). Note **Client ID** and **Client Secret**.
-2. *Zero Trust → Access → Applications → Add → Self-hosted*, domain = your subdomain (whole site).
-   - Policy 1 **Allow**: *Emails* = the address(es) of the people who may see the lists. Login method: one-time PIN or Google/Apple. Session e.g. 30 days.
-   - Policy 2 **Service Auth**: *Service token* = the token from step 1.
-3. Copy the application's **Application Audience (AUD) tag** and your team domain (`<team>.cloudflareaccess.com`) into
-   `wrangler.local.toml` (`ACCESS_AUD`, `ACCESS_TEAM_DOMAIN`), the service token's Client ID into `SERVICE_TOKEN_CLIENT_ID`.
+Updates come automatically with every new version of this repository on `main`.
 
-### 3. Keys and secrets – both ways
-In Home Assistant: *Family Lists → Configure → Web page*: switch on, enter the address and the service token, submit.
-Home Assistant now shows two keys **once**. Store them as secrets, together with the allowed e-mail addresses:
-```bash
-npx wrangler secret put KEY_REQUEST  -c wrangler.local.toml   # first key shown in Home Assistant
-npx wrangler secret put KEY_RESPONSE -c wrangler.local.toml   # second key
-npx wrangler secret put ALLOWED_EMAILS -c wrangler.local.toml # e.g. anna@example.org,ben@example.org
-npm run deploy
-```
-Then click *Submit* in Home Assistant. Within a minute the sensor shows `ok` and the page shows the lists.
+### 3. Keys
+In Home Assistant: *Family Lists → Configure → Web page*: switch on, enter the address (`https://lists.example.org`),
+leave the Access fields empty, submit. Home Assistant shows two keys **once**. In the Pages project:
+*Settings → Variables and Secrets → Add* (type **Secret**):
 
-### 4. On the phone
-Open the address, sign in once (code by e-mail), then *Share → Add to Home Screen*.
+| Name | Value |
+|---|---|
+| `KEY_REQUEST` | first key from Home Assistant |
+| `KEY_RESPONSE` | second key from Home Assistant |
+
+Then *Deployments → ⋯ → Retry deployment* once, so the secrets are active. Within a minute the sensor shows `ok`.
+
+### 4. Pair a phone
+In the panel tap **📱 Pair phone**. Scan the QR code with the phone camera – done; or open the page and type the
+6-digit code. The code works **once**, for **10 minutes** and **3 tries**.
+- **iPhone:** a Home Screen app has its own storage. After scanning, Safari shows *Share → Add to Home Screen*;
+  open the new app and type the code shown (or choose *Use only here in the browser*).
+- Android/desktop: scanning is enough; *Install app* or *Add to Home Screen* afterwards.
+
+The phone stays paired until you remove it under ⚙ → *Paired devices*, or until it was not opened for longer than
+*Sign out when unused*.
+
+<details><summary>Alternative: Cloudflare Access instead of pairing codes</summary>
+
+If your domain is on Cloudflare, you can put Cloudflare Access in front (e-mail one-time PIN): create a service token
+and a self-hosted Access application with an *Allow* (e-mails) and a *Service Auth* policy, set the variables
+`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `SERVICE_TOKEN_CLIENT_ID` and `ALLOWED_EMAILS`, and enter the service token in
+Home Assistant. With `ACCESS_AUD` set the page uses Access and pairing is off. The old way with a Worker
+(`worker/dist/worker.js` pasted into the dashboard, or `wrangler`) still works the same.
+</details>
 
 ## How the web sync is secured
-- **The house stays closed.** Home Assistant only makes outgoing HTTPS requests. No open port, no webhook, no VPN; the Worker has no address of and no key for your home.
-- **Two locks in front of the page.** Cloudflare Access lets only the allowed e-mail addresses and the service token through. The Worker checks the Access token again itself (RS256 signature, issuer, audience, expiry) and separates both: the browser can never use the sync endpoints, the service token never the page.
+- **The house stays closed.** Home Assistant only makes outgoing HTTPS requests. No open port, no webhook, no VPN; the page has no address of and no key for your home.
+- **Pairing instead of passwords.** A code is made in Home Assistant with the OS random source; only its HMAC leaves the house. It works once, for 10 minutes and 3 tries (then it is gone – nobody can lock your family out). Attempts are also rate-limited per address. A paired device gets a random 256-bit key (stored as a hash only), sent as a `__Host-` cookie (Secure, HttpOnly, SameSite=Strict) or header. Removing a device in Home Assistant works at once; unused devices expire.
+- **Separated paths.** Device keys never open the sync endpoints, sync signatures never open the page data.
 - **Signed in both directions.** Requests are signed with key A, answers with key B (HMAC-SHA256, ±60 s). Every answer is bound to the nonce of its request; nonces are stored, so nothing can be replayed. Home Assistant drops every unsigned or wrongly signed answer and never follows redirects.
-- **Almost nothing comes in.** From the web Home Assistant accepts exactly `{"v":1,"done":[ids],"undone":[ids]}` (max. 64 KB). Ids are random UUIDs that Home Assistant created itself; unknown ids, ids of left-out lists, text and extra fields are ignored. The only possible effect is *item done / not done* – reversible, nothing is deleted.
+- **Almost nothing comes in.** From the web Home Assistant accepts exactly `{"v":1,"done":[ids],"undone":[ids]}` (max. 64 KB) and a strictly checked list of paired devices (id, name, dates). Ids are random UUIDs that Home Assistant created itself; unknown ids, ids of left-out lists, text and extra fields are ignored. The only possible effect is *item done / not done* – reversible, nothing is deleted.
 - **Internal names stay at home.** Entity ids and to-do uids never leave Home Assistant; e-mail addresses are removed from list names.
-- **Hardened page.** Strict CSP without inline code, no third-party scripts, fonts or trackers, `textContent` only, CSRF protection (Origin, custom header, JSON only), rate limit, HSTS, `no-store`, no request logs.
-- **Worst case:** someone takes over your Cloudflare account or the phone/e-mail of an allowed person. Then they can read the shared lists and tick items off – they cannot reach your home.
+- **Hardened page.** Strict CSP without inline code, no third-party scripts, fonts or trackers, `textContent` and DOM-built SVG only, CSRF protection (Origin, custom header, JSON only), rate limit, HSTS, `no-store`, no request logs. Search engines and AI crawlers are told to stay away (`robots.txt`, `X-Robots-Tag: noindex`); without a paired device a bot only sees the empty app code.
+- **Worst case:** someone takes over your Cloudflare account or a paired phone. Then they can read the shared lists and tick items off – they cannot reach your home. Remove the phone in Home Assistant.
 
 Details and the review table: [SECURITY.md](SECURITY.md).
 
 ## Privacy
-- The web page stores only list names, item texts, categories and done flags – no names of people, no other data from your home.
+- The web page stores only list names, item texts, categories, done flags and the names you give paired devices – no names of people, no IP addresses, no other data from your home.
 - Lists set to *Off* or *HA* never leave Home Assistant.
 - Diagnostics contain only counts and settings without keys, tokens, address or list contents.
 
 ## Development
 ```bash
 pip install pytest && pytest -q tests           # protocol, categories, Python <-> Worker signatures
-cd worker && node --test test/*.test.js         # Access JWT, HMAC, replay, CSRF, schema, rate limit
+cd worker && node --test test/*.test.js         # pairing, device keys, Access JWT, HMAC, replay, CSRF, schema
+node --test tests/js/*.test.mjs                 # designs, category colours (contrast), card options
 ```
 CI: hassfest, HACS validation, tests, Bandit, ESLint (unsafe DOM sinks), CodeQL (GitHub default setup), Dependabot.
+
+## Credits
+Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-2.0). QR codes: [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) by Project Nayuki (MIT, `qrcodegen.py`). Designs from [Family Planer](https://github.com/magi1982/family-planer).
 
 ## License
 MIT

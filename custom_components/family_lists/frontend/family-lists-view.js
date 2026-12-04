@@ -109,7 +109,7 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex}
 button.lic{cursor:pointer;outline:1px dashed color-mix(in srgb,var(--c,var(--sec)) 50%,transparent)}
 .lic ha-icon{--mdc-icon-size:18px}
 .ltx{flex:1 1 140px;min-width:0;display:flex;flex-direction:column;gap:2px}
-.ltx b{font-weight:600;font-size:14px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ltx b{font-weight:600;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
 .ltx small{font-size:12px;line-height:1.35;color:var(--sec);overflow-wrap:anywhere}
 .lend{margin-left:auto;flex:0 1 auto;max-width:100%;display:flex;align-items:center;gap:6px}
 .it{cursor:pointer;-webkit-tap-highlight-color:transparent;flex-wrap:nowrap;user-select:none;transition:background .2s}
@@ -192,7 +192,11 @@ button.lic{cursor:pointer;outline:1px dashed color-mix(in srgb,var(--c,var(--sec
   .page{padding:12px}.grid,.grid.c2,.grid.c3{grid-template-columns:1fr}.chead .acts{width:100%}.chead .acts .b{flex:1}
   .lend.wide{order:3;width:100%;margin-left:0}.lend.wide .mseg{flex:1;min-width:0}.ord{order:2;margin-left:auto}.ltx{flex-basis:0}
   .ch .nm{max-width:200px}.desc{margin-left:0}.cmp{grid-template-columns:1fr}
-}`;
+}.qrbox{display:flex;justify-content:center;margin:8px 0 12px}
+.qr{width:min(260px,70vw);height:auto;border-radius:12px;display:block}
+.pcode{text-align:center;font:700 30px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.2em;margin:4px 0}
+.pleft{text-align:center;color:var(--sec);font-size:13px;margin-bottom:8px}
+`;
 
 class FamilyListsView extends HTMLElement {
   constructor() {
@@ -355,7 +359,7 @@ class FamilyListsView extends HTMLElement {
     this._render();
     this._ws('family_lists/user_prefs', { theme: prefs.theme || null, style: prefs.style || null }).catch((e) => this._fail(e));
   }
-  _go(view) { this._view = view; this._move = null; this._edit = null; this._picker = false; this._render(); const s = this.shadowRoot.querySelector('.scroll'); if (s) s.scrollTop = 0; window.scrollTo(0, 0); }
+  _go(view) { this._view = view; this._devices = null; this._move = null; this._edit = null; this._picker = false; this._render(); const s = this.shadowRoot.querySelector('.scroll'); if (s) s.scrollTop = 0; window.scrollTo(0, 0); }
 
   // ------------------------------------------------------------------ building blocks
   _syncPill() {
@@ -368,6 +372,98 @@ class FamilyListsView extends HTMLElement {
     if (!this._display().picker || !this._snap) return null;
     return h('button', { class: 'hb', title: this.T.design, 'aria-label': this.T.design, onclick: () => { this._picker = true; this._render(); } }, icon('mdi:palette'));
   }
+  _pairBtn() {
+    const s = this._snap && this._snap.settings;
+    if (!this._panel || !s || s.web_mode !== 'device') return null;
+    return h('button', { class: 'hb', title: this.T.pairBtn, 'aria-label': this.T.pairBtn, onclick: () => this._newPair() }, icon('mdi:cellphone-link'));
+  }
+
+  _newPair(name) {
+    this._stopPairTimer();
+    const n = (name != null ? name : (this._pair && this._pair.name)) || `${this.T.pairDefault} ${new Date().toLocaleDateString(this.lang, { day: '2-digit', month: '2-digit' })}`;
+    this._pair = { name: n, busy: true };
+    this._render();
+    this._ws('family_lists/pair', { name: n.slice(0, 40) }).then((r) => {
+      if (!this._pair) return;
+      this._pair = { name: n, ...r };
+      this._render();
+      this._pairTimer = setInterval(() => {
+        const el = this.shadowRoot.querySelector('.pleft');
+        if (!this._pair || !el) { this._stopPairTimer(); return; }
+        const left = Math.max(0, this._pair.exp - Math.floor(Date.now() / 1000));
+        el.textContent = left ? fmt(this.T.pairLeft, { m: Math.floor(left / 60), s: String(left % 60).padStart(2, '0') }) : this.T.pairGone;
+        if (!left) { this._stopPairTimer(); this._render(); }
+      }, 1000);
+    }).catch(() => { if (this._pair) { this._pair = { name: n, error: true }; this._render(); } });
+  }
+
+  _stopPairTimer() { if (this._pairTimer) { clearInterval(this._pairTimer); this._pairTimer = null; } }
+
+  /** QR code from Home Assistant (rows of 0/1) drawn as one SVG path – built with DOM calls, no markup strings. */
+  _qrSvg(rows) {
+    const NS = 'http://www.w3.org/2000/svg'; const n = rows.length; const q = 4;
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${n + 2 * q} ${n + 2 * q}`); svg.setAttribute('class', 'qr'); svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'QR');
+    const bg = document.createElementNS(NS, 'rect'); bg.setAttribute('width', String(n + 2 * q)); bg.setAttribute('height', String(n + 2 * q)); bg.setAttribute('fill', '#fff');
+    let d = '';
+    rows.forEach((row, y) => { for (let x = 0; x < row.length; x += 1) if (row[x] === '1') d += `M${x + q} ${y + q}h1v1h-1z`; });
+    const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('fill', '#000');
+    svg.append(bg, p);
+    return svg;
+  }
+
+  _pairDialog() {
+    const P = this._pair; if (!P) return null;
+    const T = this.T;
+    const close = () => { this._stopPairTimer(); this._pair = null; this._render(); };
+    const left = P.exp ? Math.max(0, P.exp - Math.floor(Date.now() / 1000)) : 0;
+    let body;
+    if (P.busy) body = h('div', { class: 'ld' });
+    else if (P.error) body = h('p', { class: 'note' }, T.pairErr);
+    else if (!left) body = h('p', { class: 'note' }, T.pairGone);
+    else {
+      body = [h('div', { class: 'qrbox' }, this._qrSvg(P.qr)),
+        h('div', { class: 'sub', style: { 'text-align': 'center' } }, T.pairOr),
+        h('div', { class: 'pcode' }, `${P.code.slice(0, 3)} ${P.code.slice(3)}`),
+        h('div', { class: 'pleft' }, fmt(T.pairLeft, { m: Math.floor(left / 60), s: String(left % 60).padStart(2, '0') })),
+        h('p', { class: 'hint' }, T.pairIos)];
+    }
+    const name = h('input', { class: 'inp', style: { flex: '1 1 100%' }, value: P.name, maxlength: '40', 'aria-label': T.pairName, placeholder: T.pairName, oninput: (e) => { P.name = e.target.value; } });
+    return h('div', { class: 'ov', onclick: (e) => { if (e.target === e.currentTarget) close(); } }, h('div', { class: 'dlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': T.pairT },
+      h('h3', null, T.pairT), h('div', { class: 'sub' }, T.pairD), body,
+      h('div', { class: 'ea' }, name, h('button', { class: 'b', onclick: () => this._newPair(P.name) }, icon('mdi:refresh'), T.pairNew),
+        h('span', { class: 'sp' }), h('button', { class: 'b p', onclick: close }, icon('mdi:check'), 'OK'))));
+  }
+
+  _loadDevices(remove) {
+    this._devices = { ...(this._devices || {}), busy: true }; this._render();
+    this._ws('family_lists/devices', remove ? { remove } : {}).then((r) => { this._devices = { list: r.devices }; this._render(); })
+      .catch(() => { this._devices = { error: true }; this._render(); });
+  }
+
+  _devicesCard(s, head, lrow) {
+    const T = this.T;
+    if (s.web_mode === 'access') return h('div', { class: 'card' }, head('mdi:cellphone-link', T.devT, T.accessMode));
+    if (s.web_mode !== 'device') return null;
+    if (!this._devices) Promise.resolve().then(() => { if (!this._devices) this._loadDevices(); });
+    const D = this._devices || { busy: true };
+    const day = (t) => new Date(t * 1000).toLocaleDateString(this.lang, { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const rows = (D.list || []).map((d) => h('div', { class: 'lrow' }, h('span', { class: 'lic', style: { '--c': 'var(--pri)' } }, icon('mdi:cellphone')),
+      h('div', { class: 'ltx' }, h('b', null, d.name), h('small', null, `${fmt(T.devPaired, { d: day(d.created) })} · ${fmt(T.devSeen, { d: day(d.seen) })}`)),
+      h('div', { class: 'lend' }, h('button', { class: 'b', 'aria-label': `${T.devRemove}: ${d.name}`, onclick: () => this._loadDevices([d.id]) }, icon('mdi:link-off'), T.devRemove))));
+    return h('div', { class: 'card' }, head('mdi:cellphone-link', T.devT, T.devD),
+      h('div', { class: 'lgroup' },
+        lrow('mdi:timer-lock-outline', T.idleT, T.idleD, this._seg(T.idleT, [0, 7, 30, 90, 180, 365].map((x) => [x, T.idle[x]]), s.device_idle ?? 90, (v) => this._saveSettings({ ...s, device_idle: v }), 'n4')),
+        D.busy && !D.list ? h('div', { class: 'ld' }) : null,
+        D.error ? h('p', { class: 'note' }, T.pairErr) : null,
+        D.list && !D.list.length ? h('p', { class: 'hint', style: { padding: '0 16px' } }, T.devNone) : null,
+        rows),
+      h('div', { class: 'ea' }, h('button', { class: 'b', onclick: () => this._newPair() }, icon('mdi:qrcode'), T.pairBtn),
+        h('span', { class: 'sp' }),
+        D.list && D.list.length ? h('button', { class: 'b', onclick: () => this._loadDevices('all') }, icon('mdi:link-variant-off'), T.devAll) : null));
+  }
+
   _mini(name, style) {
     const t = ST.THEMES[name]; const f = ST.surfaces(t, style);
     return h('span', { class: 'mini', style: { '--m-page': t.page, '--m-bg1': f.bg1, '--m-line': f.line, '--m-blur': f.blur, '--m-grad': t.grad, '--m-accent': t.accent } },
@@ -513,6 +609,7 @@ class FamilyListsView extends HTMLElement {
         h('div', { class: 'lrow' }, h('span', { class: 'lic', style: { '--c': 'var(--pri)' } }, icon('mdi:key-chain-variant')),
           h('div', { class: 'ltx' }, h('b', null, T.connT), h('small', null, T.connD)),
           h('div', { class: 'lend' }, h('button', { class: 'b', onclick: () => this._nav('/config/integrations/integration/family_lists') }, icon('mdi:open-in-app'), T.openInt))))),
+      this._devicesCard(s, head, lrow),
     ];
   }
 
@@ -590,7 +687,7 @@ class FamilyListsView extends HTMLElement {
       const ls = this._lists(); const l = this._cur();
       const chips = this._view === 'lists' && this._snap && ls.length ? this._chips(ls, l) : null;
       parts.push(h('div', { class: 'root' },
-        h('div', { class: 'bar' }, h('div', { class: 'menu' }), h('h1', null, this._view === 'settings' && this._admin() ? `${T.title} · ${T.settings}` : T.title), this._syncPill(), this._pickerBtn(), gear),
+        h('div', { class: 'bar' }, h('div', { class: 'menu' }), h('h1', null, this._view === 'settings' && this._admin() ? `${T.title} · ${T.settings}` : T.title), this._syncPill(), this._pairBtn(), this._pickerBtn(), gear),
         h('div', { class: 'page' }, chips, body)));
     } else {
       const ls = this._lists(); const l = this._cur();
@@ -599,7 +696,7 @@ class FamilyListsView extends HTMLElement {
       parts.push(h('div', { class: 'root wrap' }, chips || pill || pick ? h('div', { class: 'top' }, chips || h('span', { class: 'sp' }), pill, pick) : null,
         h('div', { class: 'scroll' }, h('div', { class: 'page' }, body))));
     }
-    parts.push(this._dialog(), this._pickerDialog());
+    parts.push(this._dialog(), this._pickerDialog(), this._pairDialog());
     if (this._msg) parts.push(h('div', { class: `msg${this._msgErr ? ' e' : ''}`, role: 'status' }, this._msg));
     root.replaceChildren(...parts.filter(Boolean));
     if (this._panel) this._header();

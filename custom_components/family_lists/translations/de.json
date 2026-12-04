@@ -60,7 +60,7 @@
       },
       "show_keys": {
         "title": "Diese Schlüssel jetzt hinterlegen",
-        "description": "Die Schlüssel werden **nur einmal** angezeigt. Hinterlege sie als Worker-Secrets und klicke dann auf Senden:\n\n`npx wrangler secret put KEY_REQUEST`\n```\n{key_request}\n```\n`npx wrangler secret put KEY_RESPONSE`\n```\n{key_response}\n```\nNie in eine Datei im Repository schreiben."
+        "description": "Die Schlüssel werden **nur einmal** angezeigt. Öffne in Cloudflare dein Pages-Projekt (oder den Worker) → *Settings → Variables and Secrets*, lege zwei Secrets an und klicke dann auf Senden:\n\n`KEY_REQUEST`\n```\n{key_request}\n```\n`KEY_RESPONSE`\n```\n{key_response}\n```\nDanach einmal neu ausrollen (*Deployments → Retry deployment*). Die Schlüssel nie in eine Datei im Repository schreiben."
       }
     },
     "error": {

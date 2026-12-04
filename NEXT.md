@@ -62,7 +62,7 @@ Kiosk, keine Kopfzeile). Das Panel bleibt optisch wie es ist.
 **Doku**: README EN/DE Abschnitt „Dashboard-Karte“ mit YAML-Beispiel; CHANGELOG (EN).
 
 
-## #4 Laden-Reihenfolge für Lebensmittel-Listen (Konzept 04.12., wartet auf „mach es“)
+## #4 Laden-Reihenfolge für Lebensmittel-Listen (Konzept 04.12.; „mach es“ 04.12.; ✅ 0.4.0)
 Ziel: Listen mit Lebensmitteln zeigen ihre Kategorien in der Reihenfolge eines typischen Migros-/Coop-Ladens
 (frisch zuerst, schwer in der Mitte, kalt spät). Panel, Karte und Webseite zeigen dieselbe Reihenfolge.
 
@@ -124,7 +124,7 @@ Beschreibung: „Lebensmittel-Listen zeigen die Kategorien wie im Laden: frisch 
 **Tests:** Erkennung (Lebensmittel / Baumarkt / gemischt, Hysterese), Reihenfolge, Zusammenfassen für jede Grenze,
 Schutz eigener Änderungen, Vorschau, Migration alter Kategorien (pantry/spices), Webseite bekommt die Reihenfolge.
 
-## #5 Designs wie im Family Planer – Wähler oben rechts (Konzept 04.12., wartet auf „mach es“)
+## #5 Designs wie im Family Planer – Wähler oben rechts (Konzept 04.12.; „mach es“ 04.12.; ✅ 0.4.0)
 Ziel: dieselben Designs wie im Family Planer im Panel, in der Karte und auf der Webseite, oben rechts wählbar.
 
 **Designs und Stile** (übernommen aus Family Planer `bridge.js`: THEMES, surfaces(), Miniaturen)
@@ -159,7 +159,7 @@ keine `style=`/Inline-Skripte; Browser-Check aller Designs hell/dunkel, 390 px, 
 1. Seitenhintergrund (Sterne, Verläufe) auch in der Karte zeigen, oder dort nur die Karten-Flächen (Hintergrund der Ansicht bleibt dein #141414)?
 2. Soll die Gerätewahl in HA pro Gerät **und** pro Benutzer gelten, oder nur pro Gerät?
 
-## #6 Icons und Farben pro Kategorie (Konzept 04.12., wartet auf „mach es“)
+## #6 Icons und Farben pro Kategorie (Konzept 04.12.; „mach es“ 04.12.; ✅ 0.4.0)
 Ziel: jede Kategorie hat ein eigenes, gut erkennbares Icon und eine eigene Farbe; auf Wunsch ist auch der
 Hintergrund der Kategorie-Karte in ihrer Farbe gestaltet. Gilt für Panel, Karte und Webseite.
 
@@ -201,7 +201,7 @@ die Farben als CSS-Klassen `cat-<schlüssel>` in der eigenen CSS-Datei → CSP b
 **Tests:** jede Laden- und Baumarkt-Kategorie hat Icon + Farbe; Kontrast Text/Hintergrund ≥ 4.5:1 in jedem Design für „Karte“;
 ungültige Icons/Farben → Standard; Web-CSS enthält alle `cat-*`-Klassen.
 
-## #7 Abhaken ohne Häkchen-Kreis, Ausblenden nach Verzögerung (Konzept 04.12., wartet auf „mach es“)
+## #7 Abhaken ohne Häkchen-Kreis, Ausblenden nach Verzögerung (Konzept 04.12.; „mach es“ 04.12.; ✅ 0.4.0)
 Ziel: ruhigere Listen. Ein Eintrag ist eine einfache Zeile ohne Kreis/Häkchen; Antippen erledigt ihn.
 
 **Ablauf beim Antippen**
@@ -226,7 +226,7 @@ in der Liste stehen, bis „Erledigte löschen“).
 **Tests:** Zustände offen → erledigt (wartend) → ausgeblendet; Rückgängig innerhalb der Frist; Frist „nie“/„sofort“;
 Wert-Prüfung (nur erlaubte Werte); Web speichert die Wahl pro Gerät; Browser-Check Touch und Tastatur.
 
-## #8 Geräte koppeln mit Einmal-Code statt Cloudflare Access (Konzept 04.12.; „mach das“ 04.12.; nach 0.4.0 als 0.5.0)
+## #8 Geräte koppeln mit Einmal-Code statt Cloudflare Access (Konzept 04.12.; „mach es“ 04.12.; ✅ 0.4.0 – zusammen mit #4–#7)
 Ziel: Webseite unter eigener Subdomain per CNAME bei einem fremden DNS-Anbieter (z. B. `listen.example.org` → `<projekt>.pages.dev`),
 ohne Zero Trust und Service-Token.
 - **Hosting:** Cloudflare Pages (Direct Upload, `_worker.js` im Advanced Mode) – derselbe Code wie der Worker, D1-Binding `DB`.

@@ -346,3 +346,16 @@ test('device mode: auth sync is strict', async () => {
   assert.equal((await call(new Request(ORIGIN + '/api/pair', { method: 'POST', headers: { 'cf-access-jwt-assertion': await userJwt(), origin: ORIGIN,
     'content-type': 'application/json', 'x-fl-app': '1' }, body: '{"code":"123456"}' }))).status, 405);
 });
+
+test('search engines and AI crawlers are told to stay away', async () => {
+  const r = await dcall(pageReq('/robots.txt'));
+  assert.equal(await r.text(), 'User-agent: *\nDisallow: /\n');
+  assert.match((await dcall(pageReq('/'))).headers.get('x-robots-tag'), /noindex, nofollow/);
+  assert.match((await dcall(pageReq('/api/lists'))).headers.get('x-robots-tag'), /noindex/);
+});
+
+test('page script: regexes survive the template string (no lost backslashes)', async () => {
+  const { APP_JS } = await import('../src/page.js');
+  assert.ok(APP_JS.includes('/^#pair=([0-9]{6})$/'));
+  assert.doesNotMatch(APP_JS, /\/\^?[^/\n]*\(d\{|\.replace\(\/D\//);
+});

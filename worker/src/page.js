@@ -72,7 +72,7 @@ main{max-width:760px;margin:0 auto;padding:8px 12px}
 .sec{position:relative;background:var(--fl-bg1);border:1px solid var(--fl-line);border-radius:var(--fl-radius);margin:12px 0;overflow:hidden;box-shadow:var(--fl-glow);backdrop-filter:var(--fl-blur);-webkit-backdrop-filter:var(--fl-blur)}
 .sec::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--fl-band)}
 .sec h2{position:relative;display:flex;align-items:center;gap:10px;margin:0;padding:14px 14px 6px;font-size:15px;font-weight:600;color:var(--fl-text)}
-.sec h2 span{flex:1}.sec h2 em{font-style:normal;font-size:12px;color:var(--fl-text3)}
+.sec h2 .nm{flex:1;min-width:0;overflow-wrap:anywhere}.sec h2 em{font-style:normal;font-size:12px;color:var(--fl-text3)}
 .ci{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--cc,var(--fl-accent)) 18%,transparent);color:var(--cc,var(--fl-accent))}
 .ci svg.i{width:18px;height:18px}
 .cc-off .sec{--cc:var(--fl-accent)}
@@ -175,7 +175,7 @@ export const APP_JS = `'use strict';
   const auth = () => (dev ? { 'X-FL-Device': dev } : {});
   // QR code from Home Assistant: https://…/#pair=123456 – the fragment never goes to the server; removed from the address at once.
   let qrCode = '';
-  { const m = /^#pair=(\d{6})$/.exec(location.hash); if (location.hash) history.replaceState(null, '', location.pathname); if (m) qrCode = m[1]; }
+  { const m = /^#pair=([0-9]{6})$/.exec(location.hash); if (location.hash) history.replaceState(null, '', location.pathname); if (m) qrCode = m[1]; }
   const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   const pick = (v, list, def) => (list.includes(v) ? v : def);
@@ -318,8 +318,8 @@ export const APP_JS = `'use strict';
     const inp = el('input'); inp.type = 'text'; inp.inputMode = 'numeric'; inp.autocomplete = 'one-time-code'; inp.maxLength = 6;
     inp.setAttribute('aria-label', T.pairT); inp.placeholder = '000000';
     const btn = el('button', 'reload', T.pairBtn); btn.type = 'button';
-    const go = () => { const c = inp.value.replace(/\D/g, ''); if (c.length === 6) { btn.disabled = true; pair(c); } };
-    inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); if (inp.value.length === 6) go(); });
+    const go = () => { const c = inp.value.replace(/[^0-9]/g, ''); if (c.length === 6) { btn.disabled = true; pair(c); } };
+    inp.addEventListener('input', () => { inp.value = inp.value.replace(/[^0-9]/g, '').slice(0, 6); if (inp.value.length === 6) go(); });
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
     btn.addEventListener('click', go);
     box.append(el('h2', null, T.pairT), el('p', null, T.pairS), inp, btn, el('p', 'err', pairMsg));
@@ -360,7 +360,7 @@ export const APP_JS = `'use strict';
       const sec = el('section', 'sec cc-' + st.color + (mode === 'card' ? ' tint' : ''));
       if (mode === 'card') sec.append(svg(st.icon, 'wm'));
       const h = el('h2'); const ci = el('span', 'ci'); ci.append(svg(st.icon));
-      h.append(ci, el('span', null, c.name), el('em', null, String(its.filter((i) => !i.d).length)));
+      h.append(ci, el('span', 'nm', c.name), el('em', null, String(its.filter((i) => !i.d).length)));
       sec.append(h); its.forEach((i) => sec.append(itemRow(i))); main.append(sec);
     });
     if (!open.some((i) => !i.d)) { const box = el('div', 'empty'); box.append(el('b', null, T.empty), el('span', null, T.emptySub)); main.append(box); }

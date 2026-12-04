@@ -9,7 +9,7 @@ You get an answer within 7 days.
 |---|---|
 | The home network / Home Assistant | Never reachable from the web: only outgoing HTTPS from Home Assistant. |
 | What the web may change | Only the done flag of items Home Assistant published itself (random UUIDs). Reversible. |
-| List contents on the web | Cloudflare Access (allowed e-mails), Worker-side JWT check, no logs. |
+| List contents on the web | Paired devices only (one-time code from Home Assistant → random 256-bit device key), or Cloudflare Access with Worker-side JWT check; no logs, no indexing. |
 | Keys | Two separate 256-bit keys (request / response), stored only in the config entry and as Worker secrets. |
 
 ## How the code is checked
@@ -23,6 +23,18 @@ You get an answer within 7 days.
 | Dependencies | Dependabot (Actions, npm) | `.github/dependabot.yml` |
 | Manifest / structure | hassfest, HACS validation | `validate.yml` |
 | Protocol, signatures, access control | pytest + `node --test`, incl. Python ↔ Worker interop | `validate.yml` |
+
+## Review summary (v0.4.0 – sign-in with pairing codes)
+| # | Category (CWE) | Risk | Measure |
+|---|---|---|---|
+| P1 | Brute force of the code (CWE-307) | High | 6 digits from `secrets`, valid once, 10 min, 3 tries (atomic counter in D1), then gone; 10 tries/min per address and 30/min overall. Expected success of an attacker: 3 in 1 000 000 per code that you made yourself. |
+| P2 | Lock-out of the family (CWE-645) | Low | No account lock: a wrong try only uses up the current code; a new one is one tap away. |
+| P3 | Code leaks from the database (CWE-312) | Low | Only HMAC(key A, code) is stored; device keys only as SHA-256. |
+| P4 | Code in the QR link (CWE-598) | Low | Code is in the URL fragment (`#pair=`), never sent to the server, removed from the address at once; `Referrer-Policy: no-referrer`. |
+| P5 | Session theft (CWE-614, CWE-1004) | Medium | `__Host-` cookie, Secure, HttpOnly, SameSite=Strict; header copy in the app's own storage (needed on iPhone Home Screen apps) – no third-party script can read it under the strict CSP. Removing a device works at once; idle expiry (default 90 days). |
+| P6 | Privilege mix (CWE-441) | High | Device keys never open `/api/sync/*`; HMAC signatures never open page data. |
+| P7 | Untrusted device list into the home (CWE-20) | Medium | Exact schema (uuid, name ≤ 40 cleaned, two integers), max. 100 entries; shown with `textContent` only. |
+| P8 | Indexing / scraping | Low | `robots.txt` disallow all, `X-Robots-Tag: noindex, nofollow, noarchive, noai`; without a device only the empty app code is served. |
 
 ## Review summary (v0.1.0)
 | # | Category (CWE) | Risk | Measure |

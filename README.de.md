@@ -15,8 +15,8 @@ Home-Assistant-Zugang auf dem Handy abhaken.
 | **Kategorien** | Eingebautes Wissen (Deutsch/Englisch: Lebensmittel, Drogerie, Haushalt, Werkzeug, Schrauben, Farbe, Garten …), lernt aus jedem Verschieben, höchstens 5–20 Kategorien pro Liste, optional KI für unbekannte Einträge. |
 | **Panel** | Eintrag *Family Listen* in der Seitenleiste: Reiter pro Liste, hinzufügen, abhaken, verschieben, Kategorien bearbeiten, optimieren. Folgt dem HA-Design (hell/dunkel), funktioniert auf dem Handy. |
 | **Dashboard-Karte** | `custom:family-lists-card` – dieselben Listen für Dashboards und Kiosk-Tablets. |
-| **Webseite** | Optional. Cloudflare Worker hinter Cloudflare Access. Mobile first, hell/dunkel, als App auf den Home-Bildschirm. Nur abhaken – kein Hinzufügen. |
-| **Voraussetzungen** | Home Assistant 2026.3 oder neuer. Keine Python-Pakete. Webseite: eine Domain bei Cloudflare (Gratis-Plan reicht). |
+| **Webseite** | Optional. Cloudflare Pages auf deiner eigenen Subdomain. Handys werden einmal mit einem QR-Code aus dem Panel gekoppelt – kein Konto, kein Passwort. Mobile first, dieselben Designs, als App auf den Home-Bildschirm. Nur abhaken – kein Hinzufügen. |
+| **Voraussetzungen** | Home Assistant 2026.3 oder neuer. Keine Python-Pakete. Webseite: ein kostenloses Cloudflare-Konto und eine (Sub-)Domain bei einem beliebigen DNS-Anbieter. |
 
 ## Inhalt
 - [Installation](#installation)
@@ -27,6 +27,7 @@ Home-Assistant-Zugang auf dem Handy abhaken.
 - [So ist der Web-Sync gesichert](#so-ist-der-web-sync-gesichert)
 - [Datenschutz](#datenschutz)
 - [Entwicklung](#entwicklung)
+- [Danke](#danke)
 
 ## Installation
 1. HACS → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/magi1982/ha-family-lists`, Typ *Integration*.
@@ -38,10 +39,18 @@ In der Seitenleiste erscheint **Family Listen**.
 ## Panel
 - **Reiter** für jede Liste mit der Zahl offener Einträge; die zuletzt gewählte Liste bleibt gemerkt.
 - Oben **hinzufügen**; der Eintrag wird sofort einsortiert.
-- Eintrag **antippen** hakt ab; *Erledigt* zeigt abgehakte Einträge, *Erledigte löschen* entfernt sie.
+- Eintrag **antippen** hakt ab – ohne Häkchen-Kreis. Die Zeile bleibt durchgestrichen mit einem kurzen Fortschrittsbalken
+  stehen (Standard 5 s, siehe *Erledigte ausblenden nach*) und wandert dann zu *Erledigt*. Nochmals antippen macht es rückgängig.
 - **⇄ Verschieben** in eine andere Kategorie – die Liste merkt es sich fürs nächste Mal.
-- **Kategorien**: umbenennen, sortieren, hinzufügen, löschen. *Sonstiges* bleibt immer zuletzt.
+- **Kategorien**: umbenennen, sortieren, hinzufügen, löschen, **Icon und Farbe** wählen (48 Icons). *Sonstiges* bleibt immer zuletzt.
+- **Laden-Reihenfolge** für Lebensmittel-Listen: die 16 Kategorien in der Reihenfolge eines Schweizer Supermarkts
+  (Blumen, Früchte & Gemüse, Brot … Tiefkühl, Drogerie, Haushalt, Tierbedarf, Sonstiges). Neue Lebensmittel-Listen bekommen
+  sie automatisch; von Hand geänderte nur über *Laden-Reihenfolge anwenden* mit Vorher/Nachher-Vorschau. Leere Kategorien
+  sind ausgeblendet, die Reihenfolge bleibt.
 - **Optimieren**: sortiert alles neu und fragt (wenn eine KI-Aufgabe gewählt ist) die KI nach unbekannten Einträgen. Läuft im Hintergrund.
+- **Design** (🎨 oben rechts): *Standard* (folgt Home Assistant), *Hell*, *Dunkel*, *Regenbogen*, *Weltall*, jeweils als
+  *Standard*, *Transparent* oder *Glas* – dieselben Designs wie im Family Planer. Die Wahl gilt **pro Home-Assistant-Benutzer**.
+- **Handy koppeln** (📱 oben rechts, alle Benutzer): QR-Code für die Webseite, siehe [Webseite](#webseite).
 - Oben rechts: Zustand der Webseite (*synchron* / *Fehler*); antippen synchronisiert sofort. ⚙ öffnet die Einstellungen (nur Admins).
 
 ## Dashboard-Karte
@@ -69,6 +78,13 @@ height: 100vh         # in einer Kiosk-Panel-Ansicht den Bildschirm füllen
 | `columns` | `auto` | Kategorien in `auto`, `1`, `2` oder `3` Spalten. |
 | `background` | `transparent` | `transparent` (passt auf dunklen Ansichts-Hintergrund) oder `card`. |
 | `height` | `100%` | `100%` in einer Panel-Ansicht, `100vh` im Kiosk oder z. B. `600px`. |
+| `theme` | – | Design fest setzen: `ha`, `light`, `dark`, `rainbow`, `space`. Leer = Wahl der Person / Standard. |
+| `style` | – | `standard`, `transparent` oder `glass`. |
+| `theme_picker` | `true` | 🎨-Knopf in der Karte. |
+| `category_colors` | – | `off`, `icon` oder `card` (getönte Karte mit grossem Wasserzeichen-Icon). Leer = Einstellung. |
+| `hide_done_after` | – | Sekunden, die ein abgehakter Eintrag sichtbar bleibt: `0`, `3`, `5`, `10` oder `-1` (nie). Leer = Einstellung. |
+| `show_checkbox` | `false` | Runden Häkchen-Kreis vor jedem Eintrag zeigen. |
+| `page_background` | `false` | Seitenhintergrund des Designs hinter der Karte. |
 
 Die Karte zeigt nie die Einstellungsseite; die Listen wählst du im Panel (⚙).
 
@@ -78,8 +94,13 @@ Die Karte zeigt nie die Einstellungsseite; die Listen wählst du im Panel (⚙).
 | Einstellung | Bedeutung |
 |---|---|
 | **Listen** | Pro Liste: *Aus* (nirgends), *HA* (nur im Panel) oder *HA + Web* (auch auf der Webseite). Pfeile legen die Reihenfolge fest; bei vielen Listen hilft das Suchfeld. Listen des Family Planers (Ämtli, Erinnerungen) starten mit *Aus*, andere neue Listen mit *HA + Web*. |
-| **Höchstens Kategorien pro Liste** | 5, 10, 15 oder 20. Selten gebrauchte Kategorien werden in *Sonstiges* zusammengefasst. |
+| **Standard-Design** | Design und Stil für alle, die selbst keines gewählt haben, oder *Wie Family Planer*. |
+| **Kategorie-Farben** | *Aus*, *Icon* (farbiges Icon) oder *Karte* (getönte Karte mit Wasserzeichen-Icon). |
+| **Erledigte ausblenden nach** | *Sofort*, 3 s, 5 s, 10 s oder *Nie* (Erledigte bleiben durchgestrichen stehen). |
+| **Höchstens Kategorien pro Liste** | 5, 10, 15 oder 20. Selten gebrauchte Kategorien werden sinnvoll zusammengefasst. |
+| **Laden-Reihenfolge für Lebensmittel** | An/Aus. |
 | **Webseite** | Zustand des Web-Syncs, *Jetzt synchronisieren* und ein Link zu den Verbindungseinstellungen. |
+| **Gekoppelte Geräte** | Handys und Computer, die die Webseite öffnen dürfen; einzeln oder alle entfernen (wirkt sofort). *Abmelden nach Nichtbenutzung*: nie, 7, 30, 90 Tage, 6 Monate oder 1 Jahr. |
 
 **In der Integration** (*Einstellungen → Geräte & Dienste → Family Lists → Konfigurieren*):
 
@@ -88,95 +109,90 @@ Die Karte zeigt nie die Einstellungsseite; die Listen wählst du im Panel (⚙).
 | **KI-Aufgabe** (optional) | Nur für *Optimieren*. Die KI darf nur Kategorie*namen* vorschlagen; sie kann nie eine Aktion auslösen. |
 | **Web-Sync an** | Notschalter: Aus stoppt sofort jede Verbindung. |
 | **Adresse der Seite** | Nur `https://` mit Domainnamen (keine IP, kein Port, Pfad oder Login). |
-| **Access-Service-Token** | Client ID und Secret aus Cloudflare Zero Trust. Das Secret wird nie wieder angezeigt. |
+| **Access-Service-Token** (optional) | Nur wenn du statt Kopplungs-Codes Cloudflare Access davor schaltest. |
 | **Sync-Intervall** | 30–900 s fürs Abholen der Häkchen. Änderungen in Home Assistant gehen innert Sekunden raus. |
 | **Neue Signatur-Schlüssel erzeugen** | Erzeugt zwei neue Schlüssel (einmal angezeigt). Die alten gelten sofort nicht mehr. |
 
 Ein Diagnose-Sensor **Web-Sync** zeigt `Aus`, `Wartet`, `OK` oder `Fehler` (mit dem letzten Fehlercode, nie Inhalte).
 
 ## Webseite
-Die Seite läuft als Cloudflare Worker auf deiner eigenen Subdomain (z. B. `listen.example.org`). Du brauchst nur eine
-Domain bei Cloudflare. **Weg A** geht ganz im Browser (Cloudflare-Dashboard), **Weg B** mit der Kommandozeile.
+Die Seite läuft auf **Cloudflare Pages** (gratis) unter deiner eigenen Subdomain, z. B. `listen.example.org`. Die Domain
+kann bei jedem DNS-Anbieter bleiben – ein CNAME-Eintrag genügt. Handys werden **einmal mit einem Code** aus Home Assistant
+gekoppelt; es gibt keine Konten und keine Passwörter. Alles geht im Browser, ohne Node.js.
 
-### Weg A – im Cloudflare-Dashboard (empfohlen, ohne Node.js)
-1. **Datenbank:** *Storage & Databases → D1 → Create*, Name `family-lists`. In der Datenbank *Console* öffnen,
-   den Inhalt von [`worker/schema.sql`](worker/schema.sql) einfügen und ausführen.
-2. **Worker:** *Workers & Pages → Create → Worker → „Hello World“*, Name `family-lists`, *Deploy*. Dann *Edit code*:
-   den ganzen Inhalt von [`worker/dist/worker.js`](worker/dist/worker.js) einfügen (alles ersetzen) und *Deploy*.
-3. **Datenbank verbinden:** Worker → *Settings → Bindings → Add → D1 database*, Variablenname `DB`, Datenbank `family-lists`.
-4. **Adresse:** Worker → *Settings → Domains & Routes → Add → Custom domain* → `listen.example.org`.
-   Bei `workers.dev` und *Preview URLs* auf **Disable** – die Seite soll nur unter deiner Subdomain (hinter Access) laufen.
-5. **Logs aus:** Worker → *Settings → Observability* → Logs aus (sie könnten Listentexte enthalten).
-6. **Cloudflare Access** wie unten in Schritt 2 (Service-Token, Anwendung, zwei Regeln).
-7. **Variablen:** Worker → *Settings → Variables and Secrets → Add*:
-   | Name | Typ | Wert |
-   |---|---|---|
-   | `ACCESS_TEAM_DOMAIN` | Text | `<team>.cloudflareaccess.com` |
-   | `ACCESS_AUD` | Text | AUD-Tag der Access-Anwendung |
-   | `SERVICE_TOKEN_CLIENT_ID` | Text | Client ID des Service-Tokens |
-   | `ALLOWED_EMAILS` | Secret | z. B. `anna@example.org,ben@example.org` |
-   | `KEY_REQUEST` | Secret | erster Schlüssel aus Home Assistant (Schritt 3 unten) |
-   | `KEY_RESPONSE` | Secret | zweiter Schlüssel aus Home Assistant |
-   Danach *Deploy*. Updates: neue `worker/dist/worker.js` einfügen und *Deploy* – Variablen bleiben.
+### 1. Datenbank
+*Storage & Databases → D1 → Create*, Name `family-lists`. *Console* öffnen, den Inhalt von
+[`worker/schema.sql`](worker/schema.sql) einfügen und ausführen (darf nach einem Update nochmals laufen).
 
-### Weg B – mit der Kommandozeile (wrangler)
-#### 1. Worker und Datenbank
-```bash
-cd worker
-npm install
-cp wrangler.toml wrangler.local.toml          # wrangler.local.toml ist git-ignoriert – echte Werte nur dort
-npx wrangler login
-npx wrangler d1 create family-lists           # database_id in wrangler.local.toml übernehmen
-```
-In `wrangler.local.toml` unter `routes` deine Subdomain und die `database_id` eintragen, dann die Tabellen anlegen:
-```bash
-npx wrangler d1 execute family-lists --remote --file=schema.sql -c wrangler.local.toml
-```
+### 2. Pages-Projekt
+1. *Workers & Pages → Create → Pages → Import an existing Git repository* → GitHub → dein Fork dieses Repos (oder dieses
+   Repo). GitHub fragt einmal nach der Freigabe für Cloudflare – gib **nur dieses Repo** frei.
+2. Projektname z. B. `familylists`, Production branch `main`, Framework *None*, Build command **leer**,
+   Build output directory **`worker/dist`** → *Save and Deploy*. (Der Ordner enthält `_worker.js`; Pages führt ihn aus.)
+3. *Settings → Bindings → Add → D1 database*: Variablenname `DB`, Datenbank `family-lists`.
+4. *Custom domains → Set up a custom domain* → `listen.example.org` → *My DNS provider*. Cloudflare zeigt das CNAME-Ziel
+   (z. B. `familylists-abc.pages.dev`). Diesen CNAME-Eintrag bei deinem DNS-Anbieter anlegen.
 
-### 2. Cloudflare Access (Zero Trust) – für beide Wege
-1. *Zero Trust → Access → Service auth → Create service token* (z. B. „Home Assistant“). **Client ID** und **Client Secret** notieren.
-2. *Zero Trust → Access → Applications → Add → Self-hosted*, Domain = deine Subdomain (ganze Seite).
-   - Policy 1 **Allow**: *Emails* = die Adresse(n) der Personen, die die Listen sehen dürfen. Login per Einmal-Code oder Google/Apple. Sitzung z. B. 30 Tage.
-   - Policy 2 **Service Auth**: *Service token* = das Token aus Schritt 1.
-3. Den **Application Audience (AUD) Tag** der Anwendung und deine Team-Domain (`<team>.cloudflareaccess.com`) in
-   `wrangler.local.toml` eintragen (`ACCESS_AUD`, `ACCESS_TEAM_DOMAIN`), die Client ID des Service-Tokens bei `SERVICE_TOKEN_CLIENT_ID`.
+Updates kommen automatisch mit jeder neuen Version dieses Repos auf `main`.
 
-### 3. Schlüssel und Secrets – für beide Wege
-In Home Assistant: *Family Lists → Konfigurieren → Webseite*: einschalten, Adresse und Service-Token eintragen, senden.
-Home Assistant zeigt jetzt **einmal** zwei Schlüssel. Hinterlege sie als Secrets, zusammen mit den erlaubten E-Mail-Adressen:
-```bash
-npx wrangler secret put KEY_REQUEST  -c wrangler.local.toml   # erster Schlüssel aus Home Assistant
-npx wrangler secret put KEY_RESPONSE -c wrangler.local.toml   # zweiter Schlüssel
-npx wrangler secret put ALLOWED_EMAILS -c wrangler.local.toml # z. B. anna@example.org,ben@example.org
-npm run deploy
-```
-Danach in Home Assistant auf *Senden* klicken. Innert einer Minute zeigt der Sensor `OK` und die Seite die Listen.
+### 3. Schlüssel
+In Home Assistant: *Family Lists → Konfigurieren → Webseite*: einschalten, Adresse eintragen (`https://listen.example.org`),
+Access-Felder leer lassen, senden. Home Assistant zeigt **einmal** zwei Schlüssel. Im Pages-Projekt:
+*Settings → Variables and Secrets → Add* (Typ **Secret**):
 
-### 4. Auf dem Handy
-Adresse öffnen, einmal anmelden (Code per E-Mail), dann *Teilen → Zum Home-Bildschirm*.
+| Name | Wert |
+|---|---|
+| `KEY_REQUEST` | erster Schlüssel aus Home Assistant |
+| `KEY_RESPONSE` | zweiter Schlüssel aus Home Assistant |
+
+Danach einmal *Deployments → ⋯ → Retry deployment*, damit die Secrets aktiv sind. Innert einer Minute zeigt der Sensor `OK`.
+
+### 4. Handy koppeln
+Im Panel **📱 Handy koppeln** antippen. QR-Code mit der Handy-Kamera scannen – fertig; oder die Seite öffnen und den
+6-stelligen Code eintippen. Der Code gilt **einmal**, **10 Minuten** und für **3 Versuche**.
+- **iPhone:** Eine App auf dem Home-Bildschirm hat eigene Daten. Nach dem Scan zeigt Safari *Teilen → Zum Home-Bildschirm*;
+  die neue App öffnen und den angezeigten Code eintippen (oder *Nur hier im Browser verwenden*).
+- Android/Computer: Scannen genügt; danach *App installieren* bzw. *Zum Startbildschirm*.
+
+Das Handy bleibt gekoppelt, bis du es unter ⚙ → *Gekoppelte Geräte* entfernst oder es länger als *Abmelden nach
+Nichtbenutzung* nicht geöffnet wurde.
+
+<details><summary>Alternative: Cloudflare Access statt Kopplungs-Codes</summary>
+
+Liegt deine Domain bei Cloudflare, kannst du Cloudflare Access davor schalten (Einmal-Code per E-Mail): Service-Token und
+eine Self-hosted-Access-Anwendung mit einer *Allow*- (E-Mails) und einer *Service Auth*-Regel anlegen, die Variablen
+`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `SERVICE_TOKEN_CLIENT_ID` und `ALLOWED_EMAILS` setzen und das Service-Token in
+Home Assistant eintragen. Mit `ACCESS_AUD` nutzt die Seite Access, das Koppeln ist dann aus. Der alte Weg mit einem Worker
+(`worker/dist/worker.js` im Dashboard einfügen oder `wrangler`) funktioniert weiterhin gleich.
+</details>
 
 ## So ist der Web-Sync gesichert
-- **Das Haus bleibt zu.** Home Assistant macht nur ausgehende HTTPS-Anfragen. Kein offener Port, kein Webhook, kein VPN; der Worker kennt weder die Adresse deines Hauses noch einen Schlüssel dafür.
-- **Zwei Schlösser vor der Seite.** Cloudflare Access lässt nur die erlaubten E-Mail-Adressen und das Service-Token durch. Der Worker prüft das Access-Token zusätzlich selbst (RS256-Signatur, Aussteller, Audience, Ablauf) und trennt beides: Der Browser kann die Sync-Endpunkte nie benutzen, das Service-Token nie die Seite.
+- **Das Haus bleibt zu.** Home Assistant macht nur ausgehende HTTPS-Anfragen. Kein offener Port, kein Webhook, kein VPN; die Seite kennt weder die Adresse deines Hauses noch einen Schlüssel dafür.
+- **Koppeln statt Passwörter.** Der Code entsteht in Home Assistant aus dem Zufallsgenerator des Systems; nur sein HMAC verlässt das Haus. Er gilt einmal, 10 Minuten und 3 Versuche (danach ist er weg – niemand kann deine Familie aussperren). Versuche sind zusätzlich pro Adresse begrenzt. Ein gekoppeltes Gerät bekommt einen zufälligen 256-Bit-Schlüssel (gespeichert nur als Hash), als `__Host-`-Cookie (Secure, HttpOnly, SameSite=Strict) oder Header. Entfernen in Home Assistant wirkt sofort; ungenutzte Geräte verfallen.
+- **Getrennte Wege.** Geräte-Schlüssel öffnen nie die Sync-Endpunkte, Sync-Signaturen nie die Listen der Seite.
 - **Signiert in beide Richtungen.** Anfragen sind mit Schlüssel A signiert, Antworten mit Schlüssel B (HMAC-SHA256, ±60 s). Jede Antwort ist an die Nonce ihrer Anfrage gebunden; Nonces werden gespeichert, nichts lässt sich wiederholen. Home Assistant verwirft jede unsignierte oder falsch signierte Antwort und folgt nie Weiterleitungen.
-- **Fast nichts kommt rein.** Vom Web nimmt Home Assistant genau `{"v":1,"done":[IDs],"undone":[IDs]}` an (max. 64 KB). Die IDs sind zufällige UUIDs, die Home Assistant selbst erzeugt hat; unbekannte IDs, IDs ausgelassener Listen, Text und Zusatzfelder werden ignoriert. Die einzige mögliche Wirkung ist *Eintrag erledigt / nicht erledigt* – umkehrbar, nichts wird gelöscht.
+- **Fast nichts kommt rein.** Vom Web nimmt Home Assistant genau `{"v":1,"done":[IDs],"undone":[IDs]}` (max. 64 KB) und eine streng geprüfte Liste gekoppelter Geräte (ID, Name, Daten) an. Die IDs sind zufällige UUIDs, die Home Assistant selbst erzeugt hat; unbekannte IDs, IDs ausgelassener Listen, Text und Zusatzfelder werden ignoriert. Die einzige mögliche Wirkung ist *Eintrag erledigt / nicht erledigt* – umkehrbar, nichts wird gelöscht.
 - **Interne Namen bleiben zu Hause.** Entity-IDs und To-do-UIDs verlassen Home Assistant nie; E-Mail-Adressen werden aus Listennamen entfernt.
-- **Gehärtete Seite.** Strenge CSP ohne Inline-Code, keine fremden Skripte, Schriften oder Tracker, nur `textContent`, CSRF-Schutz (Origin, eigener Header, nur JSON), Rate-Limit, HSTS, `no-store`, keine Request-Logs.
-- **Schlimmster Fall:** Jemand übernimmt dein Cloudflare-Konto oder Handy/E-Mail einer erlaubten Person. Dann kann er die freigegebenen Listen lesen und Einträge abhaken – in dein Haus kommt er nicht.
+- **Gehärtete Seite.** Strenge CSP ohne Inline-Code, keine fremden Skripte, Schriften oder Tracker, nur `textContent` und per DOM gebautes SVG, CSRF-Schutz (Origin, eigener Header, nur JSON), Rate-Limit, HSTS, `no-store`, keine Request-Logs. Suchmaschinen und KI-Crawler werden ausgesperrt (`robots.txt`, `X-Robots-Tag: noindex`); ohne gekoppeltes Gerät sieht ein Bot nur den leeren App-Code.
+- **Schlimmster Fall:** Jemand übernimmt dein Cloudflare-Konto oder ein gekoppeltes Handy. Dann kann er die freigegebenen Listen lesen und Einträge abhaken – in dein Haus kommt er nicht. Entferne das Handy in Home Assistant.
 
 Details und die Prüftabelle: [SECURITY.md](SECURITY.md).
 
 ## Datenschutz
-- Auf der Webseite liegen nur Listennamen, Einträge, Kategorien und Erledigt-Status – keine Personennamen, keine anderen Daten aus deinem Haus.
+- Auf der Webseite liegen nur Listennamen, Einträge, Kategorien, Erledigt-Status und die Namen, die du gekoppelten Geräten gibst – keine Personennamen, keine IP-Adressen, keine anderen Daten aus deinem Haus.
 - Listen auf *Aus* oder *HA* verlassen Home Assistant nie.
 - Die Diagnose enthält nur Zahlen und Einstellungen ohne Schlüssel, Token, Adresse oder Listeninhalte.
 
 ## Entwicklung
 ```bash
 pip install pytest && pytest -q tests           # Protokoll, Kategorien, Signaturen Python <-> Worker
-cd worker && node --test test/*.test.js         # Access-JWT, HMAC, Replay, CSRF, Schema, Rate-Limit
+cd worker && node --test test/*.test.js         # Koppeln, Geräte-Schlüssel, Access-JWT, HMAC, Replay, CSRF, Schema
+node --test tests/js/*.test.mjs                 # Designs, Kategorie-Farben (Kontrast), Karten-Optionen
 ```
 CI: hassfest, HACS-Prüfung, Tests, Bandit, ESLint (unsichere DOM-Stellen), CodeQL (GitHub-Standard-Setup), Dependabot.
+
+## Danke
+Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-2.0). QR-Codes: [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) von Project Nayuki (MIT, `qrcodegen.py`). Designs aus dem [Family Planer](https://github.com/magi1982/family-planer).
 
 ## Lizenz
 MIT

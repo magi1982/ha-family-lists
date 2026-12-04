@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.4.0
+**Web page: sign-in with a one-time pairing code – no Cloudflare Access needed.** ⚠ Update the web page too (see below).
+- **Pair phone** (📱 in the panel, every user): QR code + 6-digit code, valid once, 10 minutes, 3 tries. Scanning opens
+  the page and pairs the phone; on iPhone it guides through *Add to Home Screen*. Paired devices are listed under
+  ⚙ → *Paired devices* (remove one or all, *Sign out when unused*: never … 1 year, default 90 days).
+- The page now runs on **Cloudflare Pages** (`worker/dist/_worker.js`) – a custom domain works with a CNAME at any DNS
+  provider, updates deploy automatically from GitHub. The Worker way still works; Cloudflare Access stays available
+  (set `ACCESS_AUD`), the Access service token in Home Assistant is now optional.
+- **Designs like Family Planer:** Standard (follows HA), Light, Dark, Rainbow, Space – each as Standard, Transparent or
+  Glass. Picker 🎨 in the panel, card and web page; saved per Home Assistant user (web: per device). Default in the
+  settings, including *Like Family Planer*.
+- **Category icons and colours:** every category has its own icon and colour (48 icons, 16 colours, editable).
+  Setting *Category colours*: off, icon or card (tinted card with a large watermark icon).
+- **Store order** for grocery lists: 16 categories in the order of a Swiss supermarket. Automatic for new grocery lists;
+  lists changed by hand only via *Apply store order* with a before/after preview. Empty categories are hidden.
+- **Tap to tick off:** no checkbox; the item stays struck through with a progress bar and hides after a delay
+  (*Hide done items after*: at once, 3, 5, 10 s or never). Tap again to undo. Same on the web page.
+- New card options: `theme`, `style`, `theme_picker`, `category_colors`, `hide_done_after`, `show_checkbox`, `page_background`.
+- Web page: `robots.txt` and `X-Robots-Tag: noindex` keep search engines and AI crawlers out.
+- QR codes are made in Home Assistant (vendored Project Nayuki QR generator, MIT) – no online service.
+
+**Upgrade the web page:** run [`worker/schema.sql`](worker/schema.sql) again in the D1 console (adds three tables).
+New setup with Pages: see README → *Web page*. Keeping the Worker: paste the new `worker/dist/worker.js`.
+The new page still accepts Home Assistant 0.3.0; the new Home Assistant part needs the new page.
+
 ## 0.3.0
 - **Dashboard card `custom:family-lists-card`** – the same lists as the panel, without a header, for dashboards and
   kiosk tablets. Fills the full height in a panel view and scrolls inside; touch targets ≥ 48 px; follows the theme.

@@ -123,9 +123,9 @@ button.lic{cursor:pointer;outline:1px dashed color-mix(in srgb,var(--c,var(--sec
 .tx{flex:1;min-width:0;font-size:var(--fs);line-height:1.3;overflow-wrap:anywhere;transition:color .25s,opacity .25s}
 .it.done .tx{color:var(--sec);text-decoration:line-through;text-decoration-thickness:2px;opacity:.7}
 .it.done .dot{opacity:.25}
-.it.fading{animation:flash .5s ease-out}
+.it.fading{animation:flash .5s ease-out var(--el,0ms) both}
 @keyframes flash{0%{background:color-mix(in srgb,var(--cc,var(--pri)) 35%,transparent)}100%{background:transparent}}
-.prog{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--cc,var(--pri));transform-origin:left;animation:shrink var(--hide,5s) linear forwards;opacity:.8}
+.prog{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--cc,var(--pri));transform-origin:left;animation:shrink var(--hide,5s) linear var(--el,0ms) forwards;opacity:.8}
 @keyframes shrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @media (prefers-reduced-motion:reduce){.it.fading{animation:none}.prog{animation-duration:0s;opacity:.4}}
 .ib{width:44px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--sec);cursor:pointer}
@@ -230,7 +230,7 @@ class FamilyListsView extends HTMLElement {
   }
   set narrow(n) { this._narrow = n; if (this._menu) this._menu.narrow = n; }
   connectedCallback() { if (this._hass && !this._snapSub) this._connect(); }
-  disconnectedCallback() { this._unsubSnap(); this._unsubItems(); this._fading.forEach((t) => clearTimeout(t)); this._fading.clear(); }
+  disconnectedCallback() { this._unsubSnap(); this._unsubItems(); this._fading.forEach((f) => clearTimeout(f.t)); this._fading.clear(); }
 
   get T() { return TXT[(this._snap && this._snap.lang) === 'en' ? 'en' : 'de']; }
   get lang() { return (this._snap && this._snap.lang) === 'en' ? 'en' : 'de'; }
@@ -277,7 +277,7 @@ class FamilyListsView extends HTMLElement {
     const l = this._cur(); if (!this._hass || !l) { this._unsubItems(); return; }
     if (this._itemEnt === l.id) return;
     this._unsubItems(); this._items = null; this._err = null; this._itemEnt = l.id;
-    this._itemSub = this._hass.connection.subscribeMessage((m) => { this._items = m.items || []; this._render(); },
+    this._itemSub = this._hass.connection.subscribeMessage((m) => { this._items = m.items || []; this._rememberPos(); this._render(); },
       { type: 'todo/item/subscribe', entity_id: l.id }).catch((e) => { this._err = (e && e.message) || String(e); this._render(); });
   }
   _checkOpt() {
@@ -308,20 +308,48 @@ class FamilyListsView extends HTMLElement {
     const v = (this._draft || '').trim(); if (!v || !this._cur()) return;
     this._draft = ''; this._svc('add_item', { item: v.slice(0, 255) }); this._render();
   }
+  /** Position of every open item, so a ticked item keeps its place while it fades out. */
+  _rememberPos() {
+    this._pos = this._pos || new Map();
+    (this._items || []).forEach((i, n) => { if (i.status === 'needs_action') this._pos.set(i.uid, n); });
+  }
+
   /** Tap: ticks off at once in Home Assistant; the row stays visible for the chosen delay (tap again = undo). */
   _toggle(item) {
     const hide = this._display().hide;
     if (this._fading.has(item.uid)) {
-      clearTimeout(this._fading.get(item.uid)); this._fading.delete(item.uid);
+      clearTimeout(this._fading.get(item.uid).t); this._fading.delete(item.uid);
       this._svc('update_item', { item: item.uid, status: 'needs_action' });
       this._render();
       return;
     }
     if (item.status === 'completed') { this._svc('update_item', { item: item.uid, status: 'needs_action' }); return; }
-    if (hide > 0) this._fading.set(item.uid, setTimeout(() => { this._fading.delete(item.uid); this._render(); }, hide * 1000));
+    if (hide > 0) this._fading.set(item.uid, { start: Date.now(), t: setTimeout(() => { this._fading.delete(item.uid); this._render(); }, hide * 1000) });
     this._svc('update_item', { item: item.uid, status: 'completed' });
     this._render();
   }
+  /**
+   * "Clear done": removes the done items in small batches. Some lists (CalDAV/iCloud) fail the whole
+   * remove_completed_items call when one of many lookups times out – then nothing was removed and the items came back.
+   */
+  async _clearDone(l, done) {
+    const uids = done.map((i) => i.uid).filter((u) => typeof u === 'string');
+    if (!uids.length || this._clearing) return;
+    this._clearing = true; this._flash(fmt(this.T.clearing, { n: uids.length })); this._render();
+    let ok = 0; let bad = 0;
+    for (let n = 0; n < uids.length; n += 10) {
+      const part = uids.slice(n, n + 10);
+      try { await this._hass.callService('todo', 'remove_item', { item: part }, { entity_id: l.id }); ok += part.length; } catch (e) {
+        for (const u of part) { // one by one, so one stubborn item does not keep the others
+          try { await this._hass.callService('todo', 'remove_item', { item: u }, { entity_id: l.id }); ok += 1; } catch (e2) { bad += 1; }
+        }
+      }
+    }
+    this._clearing = false;
+    this._flash(bad ? fmt(this.T.clearPart, { n: ok, m: bad }) : fmt(this.T.cleared, { n: ok }), !!bad);
+    this._render();
+  }
+
   _assign(l, cat) {
     const item = this._move; this._move = null; this._render();
     this._ws('family_lists/assign', { list_id: l.id, item, category_id: cat.id }).then(() => this._flash(fmt(this.T.learned, { i: item, c: cat.name }))).catch((e) => this._fail(e));
@@ -375,12 +403,16 @@ class FamilyListsView extends HTMLElement {
   _pairBtn() {
     const s = this._snap && this._snap.settings;
     if (!this._panel || !s || s.web_mode !== 'device') return null;
-    return h('button', { class: 'hb', title: this.T.pairBtn, 'aria-label': this.T.pairBtn, onclick: () => this._newPair() }, icon('mdi:cellphone-link'));
+    return h('button', { class: 'hb', title: this.T.pairBtn, 'aria-label': this.T.pairBtn, onclick: () => this._openPair() }, icon('mdi:cellphone-link'));
   }
+
+  /** Opens the dialog: first a name (required), then the code. */
+  _openPair() { this._stopPairTimer(); this._pair = { name: '', ask: true }; this._render(); }
 
   _newPair(name) {
     this._stopPairTimer();
-    const n = (name != null ? name : (this._pair && this._pair.name)) || `${this.T.pairDefault} ${new Date().toLocaleDateString(this.lang, { day: '2-digit', month: '2-digit' })}`;
+    const n = String(name || '').trim();
+    if (!n) { this._pair = { name: '', ask: true }; this._render(); return; }
     this._pair = { name: n, busy: true };
     this._render();
     this._ws('family_lists/pair', { name: n.slice(0, 40) }).then((r) => {
@@ -418,6 +450,17 @@ class FamilyListsView extends HTMLElement {
     const T = this.T;
     const close = () => { this._stopPairTimer(); this._pair = null; this._render(); };
     const left = P.exp ? Math.max(0, P.exp - Math.floor(Date.now() / 1000)) : 0;
+    if (P.ask) { // step 1: the name – required, no suggestion
+      const go = () => { const v = (inp.value || '').trim(); if (v) this._newPair(v); else inp.focus(); };
+      const inp = h('input', { class: 'inp', style: { width: '100%', 'margin-top': '8px' }, value: P.name, maxlength: '40', 'aria-label': T.pairName, placeholder: T.pairName,
+        'data-key': 'pairname', enterkeyhint: 'done', oninput: (e) => { P.name = e.target.value; btn.disabled = !e.target.value.trim(); },
+        onkeydown: (e) => { if (e.key === 'Enter') go(); } });
+      const btn = h('button', { class: 'b p', disabled: !P.name.trim(), onclick: go }, icon('mdi:qrcode'), T.pairMake);
+      setTimeout(() => inp.focus(), 0);
+      return h('div', { class: 'ov', onclick: (e) => { if (e.target === e.currentTarget) close(); } }, h('div', { class: 'dlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': T.pairT },
+        h('h3', null, T.pairT), h('div', { class: 'sub' }, T.pairNameD), inp,
+        h('div', { class: 'ea' }, h('button', { class: 'b', onclick: close }, T.cancel), h('span', { class: 'sp' }), btn)));
+    }
     let body;
     if (P.busy) body = h('div', { class: 'ld' });
     else if (P.error) body = h('p', { class: 'note' }, T.pairErr);
@@ -429,7 +472,7 @@ class FamilyListsView extends HTMLElement {
         h('div', { class: 'pleft' }, fmt(T.pairLeft, { m: Math.floor(left / 60), s: String(left % 60).padStart(2, '0') })),
         h('p', { class: 'hint' }, T.pairIos)];
     }
-    const name = h('input', { class: 'inp', style: { flex: '1 1 100%' }, value: P.name, maxlength: '40', 'aria-label': T.pairName, placeholder: T.pairName, oninput: (e) => { P.name = e.target.value; } });
+    const name = h('div', { class: 'sub', style: { flex: '1 1 100%', margin: '0' } }, `${T.pairName}: ${P.name}`);
     return h('div', { class: 'ov', onclick: (e) => { if (e.target === e.currentTarget) close(); } }, h('div', { class: 'dlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': T.pairT },
       h('h3', null, T.pairT), h('div', { class: 'sub' }, T.pairD), body,
       h('div', { class: 'ea' }, name, h('button', { class: 'b', onclick: () => this._newPair(P.name) }, icon('mdi:refresh'), T.pairNew),
@@ -459,7 +502,7 @@ class FamilyListsView extends HTMLElement {
         D.error ? h('p', { class: 'note' }, T.pairErr) : null,
         D.list && !D.list.length ? h('p', { class: 'hint', style: { padding: '0 16px' } }, T.devNone) : null,
         rows),
-      h('div', { class: 'ea' }, h('button', { class: 'b', onclick: () => this._newPair() }, icon('mdi:qrcode'), T.pairBtn),
+      h('div', { class: 'ea' }, h('button', { class: 'b', onclick: () => this._openPair() }, icon('mdi:qrcode'), T.pairBtn),
         h('span', { class: 'sp' }),
         D.list && D.list.length ? h('button', { class: 'b', onclick: () => this._loadDevices('all') }, icon('mdi:link-variant-off'), T.devAll) : null));
   }
@@ -481,8 +524,12 @@ class FamilyListsView extends HTMLElement {
     const T = this.T; const disp = this._display();
     const fading = this._fading.has(i.uid);
     const done = i.status === 'completed' || fading;
+    // a re-render creates a new row: start its animations where the old ones were (negative delay), never again
+    const el = fading ? `-${Date.now() - this._fading.get(i.uid).start}ms` : '0ms';
+    const st = { '--hide': `${disp.hide}s`, '--el': el };
+    if (color) st['--cc'] = color;
     const row = h('div', { class: `lrow it${done ? ' done' : ''}${fading ? ' fading' : ''}`, role: 'checkbox', 'aria-checked': String(done), tabindex: '0',
-      style: color ? { '--cc': color, '--hide': `${disp.hide}s` } : { '--hide': `${disp.hide}s` },
+      style: st,
       onclick: () => { this._toggle(i); this._flashA11y(i, !done); },
       onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._toggle(i); this._flashA11y(i, !done); } } },
     disp.checkbox ? h('span', { class: 'cb' }) : h('span', { class: 'dot' }), h('span', { class: 'tx' }, i.summary));
@@ -510,7 +557,7 @@ class FamilyListsView extends HTMLElement {
     const disp = this._display();
     const out = [];
     const fadingSet = new Set(this._fading.keys());
-    const g = this._items ? groupItems(l, this._items, fadingSet, disp.hide < 0) : { pending: [], sections: [], open: [], done: [], openCount: 0 };
+    const g = this._items ? groupItems(l, this._items, fadingSet, disp.hide < 0, this._pos) : { pending: [], sections: [], open: [], done: [], openCount: 0 };
     const optBusy = !!(l.busy || (this._pend && this._pend[l.id]));
     const tools = !card || cfg.show_tools;
     const showAdd = !card || cfg.show_add;
@@ -546,7 +593,7 @@ class FamilyListsView extends HTMLElement {
         h('div', { class: 'dhead' },
           h('button', { class: 'b ghost', 'aria-expanded': String(!!this._showDone), onclick: () => { this._showDone = !this._showDone; this._render(); } }, icon(this._showDone ? 'mdi:chevron-up' : 'mdi:chevron-down'), `${T.done} (${g.done.length})`),
           h('span', { class: 'sp' }),
-          h('button', { class: 'b', onclick: () => this._hass.callService('todo', 'remove_completed_items', {}, { entity_id: l.id }).catch((e) => this._fail(e)) }, icon('mdi:broom'), T.clear)),
+          h('button', { class: 'b', disabled: !!this._clearing, onclick: () => this._clearDone(l, g.done) }, this._clearing ? h('span', { class: 'ld' }) : icon('mdi:broom'), T.clear)),
         this._showDone ? h('div', { class: 'lgroup' }, g.done.map((i) => this._row(i, null))) : null));
     }
     return out;

@@ -182,7 +182,7 @@ def _web(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: d
 
 
 @websocket_api.websocket_command({vol.Required("type"): "family_lists/pair",
-                                  vol.Optional("name", default=""): vol.All(str, vol.Length(max=MAX_DEVICE_NAME))})
+                                  vol.Required("name"): vol.All(str, vol.Strip, vol.Length(min=1, max=MAX_DEVICE_NAME))})
 @websocket_api.async_response
 async def ws_pair(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """New one-time code for pairing a phone (every Home Assistant user may do this). Only its HMAC leaves the house."""
@@ -190,7 +190,7 @@ async def ws_pair(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     if sync is None:
         return
     try:
-        res = await sync.async_new_pairing(msg["name"] or "Gerät")
+        res = await sync.async_new_pairing(msg["name"])
     except SyncError as err:
         connection.send_error(msg["id"], "sync_failed", str(err))
         return

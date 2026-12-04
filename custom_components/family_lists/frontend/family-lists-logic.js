@@ -38,6 +38,8 @@ export const TXT = {
     resetNames: 'Namen auf Standard zurücksetzen', apply: 'Anwenden', applied: 'Laden-Reihenfolge angewendet.',
     iconColor: 'Icon & Farbe', autoColor: 'Automatisch', ticked: '„{i}“ erledigt', unticked: '„{i}“ wieder offen',
     pairBtn: 'Handy koppeln', pairT: 'Handy koppeln', pairD: 'Scanne den QR-Code mit der Kamera des Handys. Der Code gilt einmal und 10 Minuten.',
+    pairNameD: 'Wie soll das Gerät heissen? So erkennst du es später unter „Gekoppelte Geräte“.', pairMake: 'Code erstellen',
+    clearing: 'Lösche {n} erledigte …', cleared: '{n} erledigte gelöscht.', clearPart: '{n} gelöscht, {m} konnten nicht gelöscht werden.',
     pairOr: 'Oder auf der Webseite eingeben:', pairLeft: 'Noch {m}:{s}', pairGone: 'Abgelaufen', pairNew: 'Neuer Code', pairName: 'Name des Geräts',
     pairDefault: 'Handy', pairIos: 'iPhone: nach dem Scan „Teilen → Zum Home-Bildschirm“ und den Code in der neuen App eingeben.',
     pairErr: 'Die Webseite ist nicht erreichbar – Code konnte nicht erstellt werden.', devT: 'Gekoppelte Geräte',
@@ -83,6 +85,8 @@ export const TXT = {
     resetNames: 'Reset names to default', apply: 'Apply', applied: 'Store order applied.',
     iconColor: 'Icon & colour', autoColor: 'Automatic', ticked: '“{i}” done', unticked: '“{i}” open again',
     pairBtn: 'Pair phone', pairT: 'Pair a phone', pairD: 'Scan the QR code with the phone camera. The code works once and for 10 minutes.',
+    pairNameD: 'What should the device be called? That is how you find it later under “Paired devices”.', pairMake: 'Create code',
+    clearing: 'Removing {n} done items …', cleared: '{n} done items removed.', clearPart: '{n} removed, {m} could not be removed.',
     pairOr: 'Or enter it on the web page:', pairLeft: '{m}:{s} left', pairGone: 'Expired', pairNew: 'New code', pairName: 'Device name',
     pairDefault: 'Phone', pairIos: 'iPhone: after scanning, “Share → Add to Home Screen” and enter the code in the new app.',
     pairErr: 'The web page cannot be reached – no code was made.', devT: 'Paired devices',
@@ -138,9 +142,15 @@ export function pickList(lists, remembered, startList) {
  * Items grouped like the panel: pending (not yet sorted) first, then categories in their order.
  * `fading` = uids just ticked off that stay in place until their delay is over; keepDone = done items stay in place.
  */
-export function groupItems(list, items, fading = new Set(), keepDone = false) {
+/**
+ * Sort items into category sections. `pos` (uid -> index while the item was open) keeps a just-ticked item in its
+ * place: some lists (e.g. CalDAV) move completed items to the end, which made the row jump while it fades out.
+ */
+export function groupItems(list, items, fading = new Set(), keepDone = false, pos = null) {
   const inPlace = (i) => i.status === 'needs_action' || (i.status === 'completed' && (keepDone || fading.has(i.uid)));
-  const open = items.filter(inPlace);
+  const idx = new Map(items.map((i, n) => [i.uid, n]));
+  const key = (i) => (pos && i.status === 'completed' && pos.has(i.uid) ? pos.get(i.uid) - 0.5 : idx.get(i.uid));
+  const open = items.filter(inPlace).sort((a, b) => key(a) - key(b));
   const done = items.filter((i) => !inPlace(i));
   const groups = new Map(list.categories.map((c) => [c.id, []]));
   const pending = [];

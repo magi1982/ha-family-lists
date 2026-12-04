@@ -58,3 +58,17 @@ test('texts: German and English have the same keys; helpers', () => {
   assert.equal(ago(null, TXT.de, now), 'noch nie');
   assert.equal(ago('2026-12-04T11:50:00Z', TXT.de, now), 'vor 10 Min.');
 });
+
+test('a ticked item keeps its place while it fades, even if the list moves it to the end', async () => {
+  const { groupItems } = await import('../../custom_components/family_lists/frontend/family-lists-logic.js');
+  const list = { categories: [{ id: 'dairy', name: 'Milch' }, { id: 'other', name: 'Sonstiges' }], map: { A: 'dairy', B: 'dairy', C: 'dairy' } };
+  const before = [{ uid: '1', summary: 'A', status: 'needs_action' }, { uid: '2', summary: 'B', status: 'needs_action' }, { uid: '3', summary: 'C', status: 'needs_action' }];
+  const pos = new Map(before.map((i, n) => [i.uid, n]));
+  // CalDAV: the ticked item comes back at the end
+  const after = [before[0], before[2], { ...before[1], status: 'completed' }];
+  const g = groupItems(list, after, new Set(['2']), false, pos);
+  assert.deepEqual(g.sections[0].items.map((i) => i.summary), ['A', 'B', 'C']);
+  assert.equal(g.openCount, 2);
+  // without the remembered position the old behaviour (B last) stays possible
+  assert.deepEqual(groupItems(list, after, new Set(['2'])).sections[0].items.map((i) => i.summary), ['A', 'C', 'B']);
+});

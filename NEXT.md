@@ -254,6 +254,17 @@ ohne Zero Trust und Service-Token.
 - **Weg:** Access bleibt als Option für Domains bei Cloudflare (Einstellung *Anmeldung: Access | Gerätecode*).
 - Tests: Code einmalig, Ablauf, 3 Versuche, Replay, Cookie-Flags, Entfernen wirkt sofort, Sync ohne Cookie / Seite ohne Signatur.
 
+## #9 Herkunft der Liste anzeigen (Idee 04.12., wartet auf „mach es“)
+- Im Kopf jeder Liste (Panel und Karte) klein: Logo + Name der Integration, aus der die Liste kommt,
+  z. B. „Alexa Devices“, „CalDAV“, „Google Tasks“, „Microsoft To Do“, „Einkaufsliste (HA)“.
+- Logo: das offizielle Integrations-Icon, das auch Home Assistant selbst zeigt (`brands.home-assistant.io/<domain>/icon.png`,
+  hell/dunkel); wir liefern keine fremden Logos mit. Fehlt ein Bild → neutrales Listen-Icon.
+- Daten: `platform` aus dem Entity-Registry (haben wir schon) + Anzeigename der Integration; nur im HA-Snapshot,
+  **nicht** auf die Webseite (dort keine fremden Bilder wegen CSP, und die Herkunft braucht dort niemand).
+- Auch in den Einstellungen (Listen-Übersicht) neben jeder Liste – hilft beim Auswählen.
+- Karten-Option `show_source` (Standard an).
+- Tests: Zuordnung platform → Name/Icon-URL, unbekannte Integration, keine URL aus Fremddaten.
+
 ## Offen
 - Family Planer: Modul „Smarte Listen“ entfernen, sobald diese Integration läuft (Family Planer NEXT.md #78).
 - Übernommene Ideen aus dem Family Planer (#74.5, #74.6): Grundwort zuerst (Apfelsaft → Getränke, Butterkekse → Süsses);

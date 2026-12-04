@@ -3,7 +3,7 @@
 ## 0.4.1
 - Home Screen icon on iPhone and Android: the Family Lists logo as PNG (was a plain letter), app name *Family Listen* / *Family Lists*.
 - Keys pasted with a space or line break are accepted.
-- *Clear done* removes done items in small batches and reports how many were removed. With CalDAV/iCloud lists the
+- *Clear done* removes done items in small batches and reports how many were removed. With some lists (e.g. Alexa) the
   single `remove_completed_items` call failed for many items, so nothing was removed and the items came back.
 - A ticked item stays in its place while it fades out (some lists move completed items to the end).
 - The flash and progress bar no longer start again when the list refreshes during the delay (panel, card and web page).

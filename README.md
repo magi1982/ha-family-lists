@@ -74,9 +74,11 @@ npm install
 cp wrangler.toml wrangler.local.toml          # wrangler.local.toml is git-ignored – real values only go there
 npx wrangler login
 npx wrangler d1 create family-lists           # copy the database_id into wrangler.local.toml
-npx wrangler d1 execute family-lists --remote --file=schema.sql
 ```
-In `wrangler.local.toml` set your subdomain under `routes` and the `database_id`.
+In `wrangler.local.toml` set your subdomain under `routes` and the `database_id`, then create the tables:
+```bash
+npx wrangler d1 execute family-lists --remote --file=schema.sql -c wrangler.local.toml
+```
 
 ### 2. Cloudflare Access (Zero Trust)
 1. *Zero Trust → Access → Service auth → Create service token* (e.g. "Home Assistant"). Note **Client ID** and **Client Secret**.

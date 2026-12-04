@@ -62,6 +62,103 @@ Kiosk, keine Kopfzeile). Das Panel bleibt optisch wie es ist.
 **Doku**: README EN/DE Abschnitt „Dashboard-Karte“ mit YAML-Beispiel; CHANGELOG (EN).
 
 
+## #4 Laden-Reihenfolge für Lebensmittel-Listen (Konzept 04.12., wartet auf „mach es“)
+Ziel: Listen mit Lebensmitteln zeigen ihre Kategorien in der Reihenfolge eines typischen Migros-/Coop-Ladens
+(frisch zuerst, schwer in der Mitte, kalt spät). Panel, Karte und Webseite zeigen dieselbe Reihenfolge.
+
+**Die 16 Laden-Kategorien** (Schlüssel · Deutsch · Englisch)
+| # | Schlüssel | Deutsch | Englisch | heute im Wissen |
+|---|---|---|---|---|
+| 1 | flowers | Blumen & Pflanzen | Flowers & plants | neu |
+| 2 | produce | Früchte & Gemüse | Fruit & vegetables | produce (umbenannt) |
+| 3 | bakery | Brot & Backwaren | Bread & bakery | bakery |
+| 4 | meat | Fleisch, Fisch & Wurst | Meat, fish & cold cuts | meat (+ Wurst-Wörter) |
+| 5 | dairy | Käse, Milch & Eier | Cheese, milk & eggs | dairy |
+| 6 | chilled | Frisch & Fertig (Kühlregal) | Fresh & ready (chilled) | neu (Fertigsalat, Tofu, Pasta frisch, Hummus …) |
+| 7 | pasta | Teigwaren, Reis & Backen | Pasta, rice & baking | neu (aus pantry geteilt) |
+| 8 | pantry | Konserven, Saucen & Gewürze | Tins, sauces & spices | pantry + spices zusammengelegt |
+| 9 | breakfast | Frühstück | Breakfast | neu (Müesli, Konfitüre, Kaffee, Tee …) |
+| 10 | sweets | Süsses & Snacks | Sweets & snacks | sweets |
+| 11 | drinks | Getränke | Drinks | drinks |
+| 12 | frozen | Tiefkühl | Frozen | frozen |
+| 13 | drugstore | Drogerie & Hygiene | Toiletries | drugstore |
+| 14 | household | Haushalt & Putzen | Household & cleaning | household |
+| 15 | pets | Tierbedarf | Pets | pets |
+| 16 | other | Sonstiges | Other | bleibt immer zuletzt |
+Das Wissen (`categories.py`) bekommt die neuen Wörter; bestehende Zuordnungen bleiben gültig (spices → pantry, Teile von pantry → pasta/breakfast per Stichwort).
+
+**Erkennung „Lebensmittel-Liste“**
+- Eine Liste gilt als Lebensmittel-Liste, wenn mindestens 3 offene Einträge **und** mindestens 40 % der erkannten
+  Einträge in den Lebensmittel-Kategorien 1–12 liegen. Hysterese: wieder „keine“ erst unter 20 %, damit nichts hin- und herspringt.
+- Baumarkt-Listen (Werkzeug, Schrauben, Farbe …) bleiben unberührt.
+
+**Meine Änderungen nicht überschreiben – Vorschlag**
+- Jede Liste merkt sich, ob die Kategorien von Hand geändert wurden (umbenannt, neu angelegt, verschoben → Merker `custom`).
+- **Neue Lebensmittel-Liste ohne Handänderung:** Laden-Reihenfolge automatisch.
+- **Liste mit Handänderung:** nichts automatisch. Im Dialog „Kategorien“ erscheint der Knopf **„Laden-Reihenfolge anwenden“**
+  mit einer Vorschau (vorher → nachher). Dabei gilt:
+  - Eigene Namen bleiben (nur die Position ändert sich); Häkchen „Namen auf Standard zurücksetzen“, Standard: aus.
+  - Eigene Kategorien ohne Laden-Gegenstück kommen vor „Sonstiges“ (Häkchen „ans Ende“) oder bleiben an ihrer Stelle.
+  - „Gelernte“ Zuordnungen (einmal verschoben) bleiben immer erhalten.
+  - Erst „Anwenden“ speichert; „Abbrechen“ ändert nichts.
+- Leere Kategorien werden nicht angezeigt, die Reihenfolge bleibt trotzdem gespeichert (wie heute).
+
+**Zusammenfassen bei der Grenze 5–20** – feste Reihenfolge der Zusammenlegungen, immer nur Nachbarn:
+| Grenze | zusätzlich zusammengefasst |
+|---|---|
+| ≥ 16 | nichts |
+| 15 | 7 + 8 → „Vorrat“ |
+| 14 | + 13 + 14 → „Drogerie & Haushalt“ |
+| 13 | + 9 + 10 → „Frühstück & Süsses“ |
+| 12 | + 5 + 6 → „Kühlregal“ (Käse, Milch, Eier, Fertig) |
+| 11 | + 1 + 2 → „Früchte, Gemüse & Blumen“ |
+| 10 | + 15 → in „Drogerie & Haushalt“ |
+| 5–9 | weitere Nachbarn: 3 + 4 „Brot, Fleisch & Wurst“, dann 11 → „Vorrat“, 12 bleibt immer eigene Kategorie (kalt) |
+Die Reihenfolge bleibt dabei logisch; Tests prüfen jede Grenze von 5 bis 20.
+
+**Einstellung** (Panel → ⚙ → Kategorien): „Laden-Reihenfolge für Lebensmittel“ an/aus, Standard an,
+Beschreibung: „Lebensmittel-Listen zeigen die Kategorien wie im Laden: frisch zuerst, Tiefkühl am Schluss.“
+**Webseite:** übernimmt die Reihenfolge automatisch (die Kategorien werden schon heute geordnet gesendet).
+**Idee für später:** Ladenprofile (z. B. „Filiale A“, „Filiale B“) mit eigener Reihenfolge pro Laden, wählbar pro Liste.
+
+**Tests:** Erkennung (Lebensmittel / Baumarkt / gemischt, Hysterese), Reihenfolge, Zusammenfassen für jede Grenze,
+Schutz eigener Änderungen, Vorschau, Migration alter Kategorien (pantry/spices), Webseite bekommt die Reihenfolge.
+
+## #5 Designs wie im Family Planer – Wähler oben rechts (Konzept 04.12., wartet auf „mach es“)
+Ziel: dieselben Designs wie im Family Planer im Panel, in der Karte und auf der Webseite, oben rechts wählbar.
+
+**Designs und Stile** (übernommen aus Family Planer `bridge.js`: THEMES, surfaces(), Miniaturen)
+- Designs: **Standard** (folgt dem HA-Theme; auf der Webseite: hell/dunkel nach System), **Hell**, **Dunkel**, **Regenbogen**, **Weltall**
+  – gleiche Farben, Radien, Verläufe, Seitenhintergründe, Glow und Regenbogen-Band.
+- Stile: **Standard**, **Transparent**, **Glas** (durchscheinend + Unschärfe + helle Kante).
+
+**Ein Code für alle drei** – neue Datei `shared/themes.js` (nur Daten + reine Funktionen, kein DOM):
+- `THEMES`, `STYLES`, `surfaces(theme, style)`, `themeVars(name, style)` → Liste von CSS-Variablen `--fl-*`, `themeName()` (prüft Eingaben).
+- Panel und Karte laden sie wie die übrigen Dateien (mit Versionsparameter) und setzen die Variablen per `style.setProperty`.
+- Die Webseite bekommt sie beim Bauen (`tools/bundle.mjs`): daraus entsteht **CSS in der eigenen CSS-Datei**
+  (`html.t-light.s-glass{--fl-…}` usw.). Keine Inline-Styles, keine Inline-Skripte, keine fremden Schriften → CSP bleibt unverändert streng.
+- Alle Oberflächen lesen nur noch `--fl-*` (heute HA-Variablen bzw. eigene Farben der Webseite).
+
+**Wähler oben rechts** (Symbol Palette): Klappfenster mit kleinen Miniaturen je Design (wie im Family Planer) und Stil-Wahl.
+- **HA:** Standard kommt aus den Einstellungen (Panel → ⚙ → „Design“, inkl. Option **„wie Family Planer“**, wenn der
+  Family Planer installiert ist – dann wird dessen Design/Stil übernommen). Die Wahl oben rechts gilt **pro Gerät/Browser**
+  (localStorage), „Zurücksetzen“ nimmt wieder den Standard.
+- **Karte:** neue Optionen `theme` (ha/light/dark/rainbow/space/planer), `style` (standard/transparent/glass),
+  `theme_picker` (true/false) – im visuellen Editor mit Beschreibung. Fest eingestelltes `theme` gewinnt über die Gerätewahl.
+- **Webseite:** Wahl pro Gerät im Browser (localStorage), Standard = hell/dunkel nach Systemeinstellung. Umschalten nur
+  über CSS-Klassen am `<html>`.
+
+**Security:** Design- und Stilnamen werden gegen feste Listen geprüft (unbekannt → Standard); nur `textContent`;
+Miniaturen aus Elementen mit Variablen (HA) bzw. CSS-Klassen (Web); CSP der Webseite unverändert; keine neuen Abhängigkeiten.
+
+**Tests:** alle Designs haben dieselben Variablen; Stile (Transparent/Glas) korrekt; ungültige Namen → Standard;
+Auswahl-Logik (Karte > Gerät > Einstellung > Family Planer > Standard); erzeugtes Web-CSS enthält alle Design×Stil-Klassen,
+keine `style=`/Inline-Skripte; Browser-Check aller Designs hell/dunkel, 390 px, Tablet, Panel/Karte/Webseite.
+
+**Offene Fragen**
+1. Seitenhintergrund (Sterne, Verläufe) auch in der Karte zeigen, oder dort nur die Karten-Flächen (Hintergrund der Ansicht bleibt dein #141414)?
+2. Soll die Gerätewahl in HA pro Gerät **und** pro Benutzer gelten, oder nur pro Gerät?
+
 ## Offen
 - Family Planer: Modul „Smarte Listen“ entfernen, sobald diese Integration läuft (Family Planer NEXT.md #78).
 - Übernommene Ideen aus dem Family Planer (#74.5, #74.6): Grundwort zuerst (Apfelsaft → Getränke, Butterkekse → Süsses);

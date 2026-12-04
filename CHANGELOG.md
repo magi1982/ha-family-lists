@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (web page only – deploys by itself with Cloudflare Pages)
+- Home Screen icon on iPhone and Android: the Family Lists logo as PNG (was a plain letter), app name *Family Listen* / *Family Lists*.
+- Keys pasted with a space or line break are accepted.
+
 ## 0.4.0
 **Web page: sign-in with a one-time pairing code – no Cloudflare Access needed.** ⚠ Update the web page too (see below).
 - **Pair phone** (📱 in the panel, every user): QR code + 6-digit code, valid once, 10 minutes, 3 tries. Scanning opens

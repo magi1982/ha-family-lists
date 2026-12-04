@@ -367,3 +367,13 @@ test('keys pasted with spaces or a line break still work', async () => {
   const res = await handle(new Request(req.url, { headers }), env, { store });
   assert.equal(res.status, 200);
 });
+
+test('app icons for iPhone and Android are PNG', async () => {
+  for (const p of ['/apple-touch-icon.png', '/icon-192.png', '/icon-512.png']) {
+    const r = await dcall(pageReq(p));
+    assert.equal(r.status, 200, p);
+    assert.equal(r.headers.get('content-type'), 'image/png');
+    assert.deepEqual([...new Uint8Array(await r.arrayBuffer()).slice(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
+  }
+  assert.match(await (await dcall(pageReq('/'))).text(), /apple-touch-icon\.png/);
+});

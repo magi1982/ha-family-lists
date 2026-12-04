@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 const src = new URL('../worker/src/', import.meta.url);
 const STYLE = new URL('../custom_components/family_lists/frontend/family-lists-style.js', import.meta.url);
-const parts = [STYLE, 'security.js', 'logic.js', 'page.js', 'index.js'].map((f) => {
+const parts = [STYLE, 'security.js', 'logic.js', 'icons.js', 'page.js', 'index.js'].map((f) => {
   let code = fs.readFileSync(f instanceof URL ? f : new URL(f, src), 'utf8');
   f = f instanceof URL ? 'family-lists-style.js' : f;
   code = code.replace(/^import \{([^}]+)\} from [^;]+;\n/gm, (m, names) => names.split(',').map((n) => n.trim().split(/\s+as\s+/))

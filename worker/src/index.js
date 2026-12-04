@@ -14,6 +14,11 @@
 import { hmacHex, sha256Hex, signResponse, verifyAccessJwt, verifyRequest } from './security.js';
 import { D1Store, IDLE_CHOICES, MAX_BODY, MAX_DEVICES, changesAnswer, itemIndex, pageView, staleChanges, validateAuth, validateCheck, validatePair, validateSnapshot } from './logic.js';
 import { APP_CSS, APP_JS, ICON_SVG, INDEX_HTML, MANIFEST } from './page.js';
+import { APPLE_TOUCH_PNG, ICON_192_PNG, ICON_512_PNG } from './icons.js';
+
+const png = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+const PNGS = { '/apple-touch-icon.png': png(APPLE_TOUCH_PNG), '/apple-touch-icon-precomposed.png': png(APPLE_TOUCH_PNG),
+  '/icon-192.png': png(ICON_192_PNG), '/icon-512.png': png(ICON_512_PNG) };
 
 const RATE_PER_MINUTE = 120;
 const PAIR_RATE_IP = 10; // code attempts per minute and address – the 3 tries per code are the real limit
@@ -159,6 +164,7 @@ function asset(request, url) {
   if (path === '/app.css') return respond(APP_CSS, 200, 'text/css; charset=utf-8');
   if (path === '/icon.svg') return respond(ICON_SVG, 200, 'image/svg+xml');
   if (path === '/manifest.webmanifest') return respond(MANIFEST, 200, 'application/manifest+json');
+  if (PNGS[path]) return respond(PNGS[path], 200, 'image/png');
   if (path === '/robots.txt') return respond('User-agent: *\nDisallow: /\n', 200, 'text/plain; charset=utf-8');
   return null;
 }

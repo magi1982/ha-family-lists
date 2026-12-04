@@ -22,10 +22,13 @@ export const INDEX_HTML = `<!doctype html>
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#121833">
 <meta name="robots" content="noindex, nofollow">
-<title>Listen</title>
+<title>Family Listen</title>
+<meta name="apple-mobile-web-app-title" content="Family Listen">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/app.css">
 <script src="/app.js" defer></script>
 </head>
@@ -136,7 +139,7 @@ export const APP_JS = `'use strict';
   const de = (navigator.language || 'de').toLowerCase().startsWith('de');
   const L = de ? 'de' : 'en';
   const T = de ? {
-    title: 'Listen', refresh: 'Aktualisieren', menu: 'Design & Anzeige', empty: 'Nichts mehr offen', emptySub: 'Alles erledigt.', none: 'Noch keine Listen',
+    title: 'Family Listen', refresh: 'Aktualisieren', menu: 'Design & Anzeige', empty: 'Nichts mehr offen', emptySub: 'Alles erledigt.', none: 'Noch keine Listen',
     noneSub: 'Sobald Home Assistant die Listen sendet, erscheinen sie hier.', done: 'Erledigt', undo: 'Rückgängig',
     ticked: 'erledigt', unticked: 'wieder offen', pending: 'wird übertragen', stamp: 'Stand', now: 'gerade eben', min: 'vor {n} Min.',
     h: 'vor {n} Std.', day: 'vor {n} Tagen', offline: 'Keine Verbindung – zeige den letzten Stand.', login: 'Bitte neu anmelden',
@@ -149,7 +152,7 @@ export const APP_JS = `'use strict';
     ios1: 'Tippe unten auf „Teilen“ → „Zum Home-Bildschirm“.', ios2: 'Öffne die neue App und gib diesen Code ein:',
     iosHere: 'Nur hier im Browser verwenden' }
     : {
-    title: 'Lists', refresh: 'Refresh', menu: 'Design & display', empty: 'Nothing left', emptySub: 'All done.', none: 'No lists yet',
+    title: 'Family Lists', refresh: 'Refresh', menu: 'Design & display', empty: 'Nothing left', emptySub: 'All done.', none: 'No lists yet',
     noneSub: 'As soon as Home Assistant sends the lists, they appear here.', done: 'Done', undo: 'Undo',
     ticked: 'done', unticked: 'open again', pending: 'syncing', stamp: 'Updated', now: 'just now', min: '{n} min ago',
     h: '{n} h ago', day: '{n} days ago', offline: 'No connection – showing the last state.', login: 'Please sign in again',
@@ -390,7 +393,9 @@ export const APP_JS = `'use strict';
 export const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect x="0" y="0" width="512" height="512" rx="112" fill="#121833"/><g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="34"><path d="M86 158 l34 34 62 -70" stroke="#ff3b5c"/><path d="M86 284 l34 34 62 -70" stroke="#ff9a1f"/><circle cx="134" cy="400" r="40" stroke="#22d3ee" stroke-width="28"/><path d="M240 168 H420" stroke="#5d6478"/><path d="M240 294 H420" stroke="#5d6478"/><path d="M240 400 H420" stroke="#ffffff"/></g><path d="M430 40 l9 20 22 2 -17 14 5 22 -19 -12 -19 12 5 -22 -17 -14 22 -2z" fill="#ffd60a"/></svg>`;
 
 export const MANIFEST = JSON.stringify({
-  name: 'Listen', short_name: 'Listen', start_url: '/', scope: '/', display: 'standalone',
-  background_color: '#121833', theme_color: '#03a9f4',
-  icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+  name: 'Family Listen', short_name: 'Family Listen', start_url: '/', scope: '/', display: 'standalone',
+  background_color: '#121833', theme_color: '#121833',
+  icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+    { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+    { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
 });

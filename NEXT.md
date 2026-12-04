@@ -281,6 +281,20 @@ macht die ganze Zeile hoch → grosse leere Flächen neben kurzen Karten (Screen
   (Verteilung erst nach dem Ausblenden neu).
 - Test: Verteilung (Reihenfolge, kürzeste Spalte), Spaltenzahl je Breite; Browser-Check 390 / 768 / 1024 / 1366 px.
 
+## #11 Tarnseite für Fremde (Idee 04.12., wartet auf „mach es“)
+Wer die Adresse ohne gekoppeltes Gerät öffnet, sieht nicht „Gerät koppeln“, sondern eine harmlose, lustige Seite
+(z. B. „Hier gibt’s nichts zu sehen – nur einen leeren Kühlschrank.“ mit kleiner Animation, ohne Hinweis auf
+Home Assistant, Listen oder Familie). Seitentitel neutral, `noindex` bleibt.
+- **Weg zum Koppeln:** nur mit dem QR-Link (`#pair=…`) – oder versteckt: Logo/Kühlschrank **5× antippen** öffnet das
+  Code-Feld. Nötig fürs iPhone: die App auf dem Home-Bildschirm startet ohne Code im Link und braucht die Eingabe.
+- Gekoppelte Geräte sehen wie bisher direkt die Listen.
+- Ehrlich: Das ist Tarnung, kein zusätzlicher Schutz. Der Schutz bleibt der Einmal-Code + Geräte-Schlüssel; ohne
+  Kopplung liefert die Seite schon heute keine Daten. Der App-Code ist öffentlich (Open Source).
+- Antworten der API bleiben gleich (401 ohne Gerät), damit HA und gekoppelte Geräte unverändert funktionieren.
+- Einstellung in HA: *Fremden zeigen*: „Tarnseite“ (Standard) oder „Code-Eingabe“.
+- Tests: ohne Gerät → Tarnseite, kein Wort „Liste/Home Assistant“ im HTML-Text der Tarnseite; QR-Link → Koppeln;
+  5× tippen → Code-Feld; gekoppelt → Listen.
+
 ## Offen
 - Family Planer: Modul „Smarte Listen“ entfernen, sobald diese Integration läuft (Family Planer NEXT.md #78).
 - Übernommene Ideen aus dem Family Planer (#74.5, #74.6): Grundwort zuerst (Apfelsaft → Getränke, Butterkekse → Süsses);

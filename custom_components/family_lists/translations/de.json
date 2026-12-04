@@ -47,7 +47,7 @@
         },
         "data_description": {
           "web_enabled": "Notschalter: Aus stoppt sofort jede Verbindung.",
-          "web_url": "Nur https:// mit Domainnamen, z. B. https://listen.example.org",
+          "web_url": "Nur https mit Domainnamen, z. B. deine eigene Subdomain. Keine IP-Adresse, kein Port oder Pfad.",
           "cf_client_id": "Aus Cloudflare Zero Trust → Access → Service auth.",
           "cf_client_secret": "Leer lassen, um das gespeicherte Secret zu behalten. Es wird nie wieder angezeigt.",
           "interval": "Wie oft Häkchen abgeholt werden (30–900 Sekunden). Änderungen in Home Assistant gehen innert Sekunden raus."
@@ -66,7 +66,7 @@
       }
     },
     "error": {
-      "invalid_url": "Nur https:// mit Domainnamen (keine IP-Adresse, kein Port, Pfad oder Login).",
+      "invalid_url": "Nur https mit Domainnamen (keine IP-Adresse, kein Port, Pfad oder Login).",
       "required": "Pflicht, wenn der Web-Sync an ist.",
       "too_long": "Wert zu lang."
     },

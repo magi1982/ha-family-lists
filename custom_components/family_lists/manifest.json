@@ -5,6 +5,10 @@
     "todo",
     "ai_task"
   ],
+  "categories": [
+    "productivity_information.calendars_todos",
+    "productivity_information.shopping_groceries"
+  ],
   "codeowners": [
     "@magi1982"
   ],

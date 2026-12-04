@@ -47,7 +47,7 @@
         },
         "data_description": {
           "web_enabled": "Emergency switch: off stops every connection immediately.",
-          "web_url": "Only https:// with a domain name, e.g. https://lists.example.org",
+          "web_url": "Only https with a domain name, e.g. your own subdomain. No IP address, port or path.",
           "cf_client_id": "From Cloudflare Zero Trust → Access → Service auth.",
           "cf_client_secret": "Leave empty to keep the stored secret. It is never shown again.",
           "interval": "How often ticks are fetched (30–900 seconds). Changes in Home Assistant are sent within seconds."
@@ -66,7 +66,7 @@
       }
     },
     "error": {
-      "invalid_url": "Only https:// with a domain name (no IP address, port, path or login).",
+      "invalid_url": "Only https with a domain name (no IP address, port, path or login).",
       "required": "Required when the web sync is on.",
       "too_long": "Value too long."
     },

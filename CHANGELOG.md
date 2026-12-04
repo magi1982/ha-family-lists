@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.4.1
+- **List source:** tabs, list header and settings show the official logo of the integration the list comes from
+  (e.g. Alexa, CalDAV, Google Tasks) with its name, instead of the repeated list icon. Card option `show_source`.
 - Home Screen icon on iPhone and Android: the Family Lists logo as PNG (was a plain letter), app name *Family Listen* / *Family Lists*.
 - Keys pasted with a space or line break are accepted.
 - *Clear done* removes done items in small batches and reports how many were removed. With some lists (e.g. Alexa) the

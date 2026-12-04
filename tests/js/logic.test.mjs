@@ -78,3 +78,9 @@ test('card option item_button', () => {
   assert.equal(cardConfig({ item_button: 'move' }).item_button, 'move');
   assert.equal(cardConfig({ item_button: '<b>' }).item_button, 'edit');
 });
+
+test('card option show_source', () => {
+  assert.equal(cardConfig({}).show_source, true);
+  assert.equal(cardConfig({ show_source: false }).show_source, false);
+  assert.equal(cardConfig({ show_source: 'x' }).show_source, true);
+});

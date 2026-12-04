@@ -109,7 +109,7 @@ export const CARD_DEFAULTS = Object.freeze({
   list: '', start_list: '', show_tabs: true, show_sync_status: true, compact: false, show_add: true,
   show_tools: true, show_done: true, columns: 'auto', background: 'transparent', height: '100%',
   theme: '', style: '', theme_picker: true, category_colors: '', hide_done_after: '', show_checkbox: false,
-  page_background: false, item_button: 'edit',
+  page_background: false, item_button: 'edit', show_source: true,
 });
 const THEMES_OK = ['ha', 'light', 'dark', 'rainbow', 'space', 'planer'];
 const STYLES_OK = ['standard', 'transparent', 'glass'];
@@ -117,7 +117,7 @@ export function cardConfig(raw) {
   const c = raw && typeof raw === 'object' ? raw : {};
   const out = { ...CARD_DEFAULTS };
   for (const k of ['list', 'start_list']) if (typeof c[k] === 'string' && ENTITY.test(c[k])) out[k] = c[k];
-  for (const k of ['show_tabs', 'show_sync_status', 'compact', 'show_add', 'show_tools', 'show_done', 'theme_picker', 'show_checkbox', 'page_background']) if (typeof c[k] === 'boolean') out[k] = c[k];
+  for (const k of ['show_tabs', 'show_sync_status', 'compact', 'show_add', 'show_tools', 'show_done', 'theme_picker', 'show_checkbox', 'page_background', 'show_source']) if (typeof c[k] === 'boolean') out[k] = c[k];
   if (THEMES_OK.includes(c.theme)) out.theme = c.theme;
   if (STYLES_OK.includes(c.style)) out.style = c.style;
   if (['off', 'icon', 'card'].includes(c.category_colors)) out.category_colors = c.category_colors;

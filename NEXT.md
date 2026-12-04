@@ -254,7 +254,7 @@ ohne Zero Trust und Service-Token.
 - **Weg:** Access bleibt als Option für Domains bei Cloudflare (Einstellung *Anmeldung: Access | Gerätecode*).
 - Tests: Code einmalig, Ablauf, 3 Versuche, Replay, Cookie-Flags, Entfernen wirkt sofort, Sync ohne Cookie / Seite ohne Signatur.
 
-## #9 Herkunft der Liste anzeigen (Idee 04.12., wartet auf „mach es“)
+## #9 Herkunft der Liste anzeigen (Idee 04.12.; „mach es“ 04.12.; ✅ 0.4.1)
 - Das Logo der Herkunft **ersetzt das Listen-Icon** im Kopf der Liste und in den Reitern (Entscheid 04.12. – das Listen-Icon
   wiederholte sich nur). Darunter klein der Name der Integration, aus der die Liste kommt,
   z. B. „Alexa Devices“, „CalDAV“, „Google Tasks“, „Microsoft To Do“, „Einkaufsliste (HA)“.

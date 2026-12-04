@@ -30,6 +30,19 @@ export function h(tag, props, ...kids) {
   return el;
 }
 const icon = (name) => h('ha-icon', { icon: ICON(name) });
+const DOMAIN = /^[a-z0-9_]{1,64}$/;
+/**
+ * Official integration logo, the same Home Assistant shows under Devices & services. The URL is built only from the
+ * validated integration domain (never from list data); on any load error the list icon is shown instead.
+ */
+function srcIcon(src, fallback, dark) {
+  if (!src || !DOMAIN.test(src.domain || '')) return icon(fallback);
+  const img = document.createElement('img');
+  img.className = 'src'; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; img.decoding = 'async';
+  img.src = `https://brands.home-assistant.io/_/${src.domain}/${dark ? 'dark_' : ''}icon.png`;
+  img.addEventListener('error', () => img.replaceWith(icon(fallback)), { once: true });
+  return img;
+}
 
 const CSS = `
 :host{display:block;
@@ -196,6 +209,10 @@ button.lic{cursor:pointer;outline:1px dashed color-mix(in srgb,var(--c,var(--sec
 .qr{width:min(260px,70vw);height:auto;border-radius:12px;display:block}
 .pcode{text-align:center;font:700 30px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.2em;margin:4px 0}
 .pleft{text-align:center;color:var(--sec);font-size:13px;margin-bottom:8px}
+img.src{width:20px;height:20px;object-fit:contain;display:block;flex:none}
+.ch img.src{width:18px;height:18px}
+.ci.srcb,.lic.srcb{background:var(--fl-bg2,#f2f2f2)}
+.ci.srcb img.src{width:26px;height:26px}
 `;
 
 class FamilyListsView extends HTMLElement {
@@ -517,7 +534,7 @@ class FamilyListsView extends HTMLElement {
     return h('div', { class: 'chips', role: 'tablist' }, ls.map((x) => {
       const n = openN(x);
       return h('button', { class: `ch${x.id === l.id ? ' on' : ''}`, role: 'tab', 'aria-selected': String(x.id === l.id), title: x.name, onclick: () => this._select(x.id) },
-        icon(x.icon), h('span', { class: 'nm' }, x.name), n != null ? h('em', null, String(n)) : null);
+        srcIcon(x.source, x.icon, this._isDark), h('span', { class: 'nm' }, x.name), n != null ? h('em', null, String(n)) : null);
     }));
   }
   _row(i, color) {
@@ -541,8 +558,8 @@ class FamilyListsView extends HTMLElement {
     return row;
   }
   _flashA11y(i, nowDone) { const live = this.shadowRoot.querySelector('.live'); if (live) live.textContent = fmt(nowDone ? this.T.ticked : this.T.unticked, { i: i.summary }); }
-  _cardHead(ic, title, sub, color, acts, solid) {
-    return h('div', { class: 'chead' }, h('span', { class: `ci${solid ? ' solid' : ''}`, style: color ? { '--c': color } : null }, icon(ic)),
+  _cardHead(ic, title, sub, color, acts, solid, src) {
+    return h('div', { class: 'chead' }, h('span', { class: `ci${solid ? ' solid' : ''}${src ? ' srcb' : ''}`, style: color ? { '--c': color } : null }, src ? srcIcon(src, ic, this._isDark) : icon(ic)),
       h('div', { class: 'ct' }, h('h3', null, title), sub != null ? h('small', null, sub) : null), acts || null);
   }
   _empty(ic, title, sub, btn) {
@@ -564,10 +581,12 @@ class FamilyListsView extends HTMLElement {
     const optBusy = !!(l.busy || (this._pend && this._pend[l.id]));
     const tools = !card || cfg.show_tools;
     const showAdd = !card || cfg.show_add;
-    const head = h('div', { class: 'card' }, this._cardHead(l.icon, l.name, this._items ? fmt(T.open, { n: g.openCount }) : '', null,
+    const showSrc = (!card || cfg.show_source) && l.source && l.source.domain;
+    const sub = [this._items ? fmt(T.open, { n: g.openCount }) : '', showSrc ? l.source.name : ''].filter(Boolean).join(' · ');
+    const head = h('div', { class: 'card' }, this._cardHead(l.icon, l.name, sub, null,
       tools ? h('div', { class: 'acts' },
         h('button', { class: 'b', onclick: () => { this._edit = l.categories.map((c) => ({ ...c, ...(c.color ? {} : { color: '' }) })); this._store = null; this._render(); } }, icon('mdi:shape-outline'), T.cats),
-        h('button', { class: 'b', disabled: optBusy, 'aria-busy': optBusy ? 'true' : null, onclick: () => this._optimize(l) }, optBusy ? h('span', { class: 'ld' }) : icon('mdi:auto-fix'), T.optimize)) : null));
+        h('button', { class: 'b', disabled: optBusy, 'aria-busy': optBusy ? 'true' : null, onclick: () => this._optimize(l) }, optBusy ? h('span', { class: 'ld' }) : icon('mdi:auto-fix'), T.optimize)) : null, false, showSrc ? l.source : null));
     if (showAdd) {
       const inp = h('input', { class: 'inp', 'data-key': 'add', placeholder: T.add, 'aria-label': T.add, value: this._draft || '', maxlength: '255', enterkeyhint: 'done',
         oninput: (e) => { this._draft = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') this._add(); } });
@@ -620,7 +639,7 @@ class FamilyListsView extends HTMLElement {
       const ord = r.mode === 'off' ? null : h('div', { class: 'ord' },
         h('button', { class: 'ib', title: T.up, 'aria-label': T.up, disabled: i === 0, onclick: () => this._saveSettings({ ...s, lists: moveList(s.lists, r.id, -1) }) }, icon('mdi:arrow-up')),
         h('button', { class: 'ib', title: T.down, 'aria-label': T.down, disabled: i === arr.length - 1, onclick: () => this._saveSettings({ ...s, lists: moveList(s.lists, r.id, 1) }) }, icon('mdi:arrow-down')));
-      return h('div', { class: 'lrow' }, h('span', { class: 'lic', style: { '--c': color } }, icon(r.icon)),
+      return h('div', { class: 'lrow' }, h('span', { class: `lic${r.source && r.source.domain ? ' srcb' : ''}`, style: { '--c': color } }, srcIcon(r.source, r.icon, this._isDark)),
         h('div', { class: 'ltx' }, h('b', { title: r.name }, r.name), meta ? h('small', null, meta) : null), h('div', { class: 'lend wide' }, seg), ord);
     };
     const group = (label, arr) => (arr.some(match) ? [h('div', { class: 'sect' }, `${label} (${arr.length})`), h('div', { class: 'lgroup' }, arr.map((r, i) => (match(r) ? row(r, i, arr) : null)))] : null);

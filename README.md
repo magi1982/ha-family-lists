@@ -84,6 +84,7 @@ height: 100vh         # fill the screen in a kiosk panel view
 | `show_checkbox` | `false` | Show a round checkbox in front of every item. |
 | `page_background` | `false` | Paint the design's page background behind the card. |
 | `item_button` | `edit` | Button on every item: `edit` (fix the text, e.g. after a voice assistant), `move` (other category), `both` or `none`. The panel always shows both. |
+| `show_source` | `true` | Logo and name of the integration the list comes from (e.g. Alexa) instead of the list icon. |
 
 The card never shows the settings page; lists are chosen in the panel (⚙).
 

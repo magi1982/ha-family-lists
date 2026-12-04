@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import secrets
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -15,6 +16,7 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
+from homeassistant.loader import async_get_loaded_integration
 from homeassistant.util import dt as dt_util
 
 from . import categories as cats
@@ -77,6 +79,17 @@ class FamilyLists:
     def _platform(self, entity: str) -> str | None:
         ent = er.async_get(self.hass).async_get(entity)
         return ent.platform if ent else None
+
+    def source(self, entity: str) -> dict:
+        """Where a list comes from: integration domain (for the official brand icon) and its name."""
+        domain = self._platform(entity) or ""
+        if not re.fullmatch(r"[a-z0-9_]{1,64}", domain):
+            return {"domain": "", "name": ""}
+        try:
+            name = async_get_loaded_integration(self.hass, domain).name
+        except Exception:  # noqa: BLE001 - unknown or custom integration: show the domain
+            name = domain
+        return {"domain": domain, "name": str(name)[:60]}
 
     def mode(self, entity: str) -> str:
         """off / ha (panel) / web (panel + web page). Lists of the Family Planer start switched off."""
@@ -403,7 +416,7 @@ class FamilyLists:
                 cats.ensure_other(lst, self.lang)
             st = self.hass.states.get(entity)
             out.append({
-                "id": entity, "name": self.label(entity),
+                "id": entity, "name": self.label(entity), "source": self.source(entity),
                 "icon": (st.attributes.get("icon") if st else None) or "mdi:format-list-checks",
                 "available": bool(st and st.state not in ("unavailable", "unknown")),
                 "open": int(st.state) if st and st.state.isdigit() else None,
@@ -426,6 +439,7 @@ class FamilyLists:
             except (TypeError, ValueError):
                 open_items = None
             rows.append({"id": entity, "name": self.label(entity), "mode": self.mode(entity), "open": open_items,
+                         "source": self.source(entity),
                          "icon": (st.attributes.get("icon") if st else None) or "mdi:format-list-checks",
                          "managed": (self._platform(entity) or "") in listsettings.OFF_PLATFORMS})
         return {"lists": rows, "max_categories": self.max_categories, **listsettings.display(self.settings),

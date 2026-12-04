@@ -255,7 +255,8 @@ ohne Zero Trust und Service-Token.
 - Tests: Code einmalig, Ablauf, 3 Versuche, Replay, Cookie-Flags, Entfernen wirkt sofort, Sync ohne Cookie / Seite ohne Signatur.
 
 ## #9 Herkunft der Liste anzeigen (Idee 04.12., wartet auf „mach es“)
-- Im Kopf jeder Liste (Panel und Karte) klein: Logo + Name der Integration, aus der die Liste kommt,
+- Das Logo der Herkunft **ersetzt das Listen-Icon** im Kopf der Liste und in den Reitern (Entscheid 04.12. – das Listen-Icon
+  wiederholte sich nur). Darunter klein der Name der Integration, aus der die Liste kommt,
   z. B. „Alexa Devices“, „CalDAV“, „Google Tasks“, „Microsoft To Do“, „Einkaufsliste (HA)“.
 - Logo: das offizielle Integrations-Icon, das auch Home Assistant selbst zeigt (`brands.home-assistant.io/<domain>/icon.png`,
   hell/dunkel); wir liefern keine fremden Logos mit. Fehlt ein Bild → neutrales Listen-Icon.

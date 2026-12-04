@@ -44,4 +44,7 @@ jobs:
       - name: Worker tests (Access JWT, HMAC, replay, CSRF, schema, rate limit)
         working-directory: worker
         run: node --test test/*.test.js
-      - run: node --check custom_components/family_lists/frontend/family-lists-panel.js
+      - name: Panel and card helpers
+        run: node --test tests/js/*.test.mjs
+      - name: Bundle is up to date
+        run: node tools/bundle.mjs && git diff --exit-code worker/dist

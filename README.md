@@ -12,13 +12,15 @@ secure web page** (Cloudflare), where family members without Home Assistant acce
 |---|---|
 | **Lists** | All `todo.*` entities (Microsoft To Do, Google Tasks, Bring!, AnyList, Todoist, HA shopping list …). New lists are added automatically; private lists can be left out. |
 | **Categories** | Built-in knowledge (German/English: groceries, drugstore, household, tools, screws, paint, garden …), learns from every move, at most 5–20 categories per list, optional AI for unknown items. |
-| **Panel** | Sidebar entry *Lists*: tabs per list, add, tick off, move, edit categories, optimise. Follows the HA theme (light/dark), works on phones. |
+| **Panel** | Sidebar entry *Family Lists*: tabs per list, add, tick off, move, edit categories, optimise. Follows the HA theme (light/dark), works on phones. |
+| **Dashboard card** | `custom:family-lists-card` – the same lists for dashboards and kiosk tablets. |
 | **Web page** | Optional. Cloudflare Worker behind Cloudflare Access. Mobile first, light/dark, installable on the home screen. Only ticking off – no adding. |
 | **Requirements** | Home Assistant 2026.3 or newer. No Python packages. Web page: a domain on Cloudflare (free plan is enough). |
 
 ## Contents
 - [Installation](#installation)
 - [Panel](#panel)
+- [Dashboard card](#dashboard-card)
 - [Settings](#settings)
 - [Web page](#web-page)
 - [How the web sync is secured](#how-the-web-sync-is-secured)
@@ -30,7 +32,7 @@ secure web page** (Cloudflare), where family members without Home Assistant acce
 2. Install **Family Lists**, restart Home Assistant.
 3. *Settings → Devices & services → Add integration → Family Lists*.
 
-The sidebar now shows **Lists**.
+The sidebar now shows **Family Lists** (in German: **Family Listen**).
 
 ## Panel
 - **Tabs** for every list with the number of open items; the last chosen list is remembered.
@@ -40,6 +42,34 @@ The sidebar now shows **Lists**.
 - **Categories**: rename, reorder, add, delete. *Other* always stays last.
 - **Optimise**: sorts everything again and (if an AI task is set) asks the AI about unknown items. Runs in the background.
 - Top right: state of the web page (*in sync* / *error*); tap it to sync now. ⚙ opens the settings (admins only).
+
+## Dashboard card
+`custom:family-lists-card` shows the same lists as the panel, without a header – for dashboards and kiosk tablets.
+The integration loads it by itself; it appears in the card picker as **Family Lists**.
+
+```yaml
+type: custom:family-lists-card
+show_tabs: true
+show_sync_status: true
+show_tools: false     # hide "Categories" and "Optimise" on a kitchen tablet
+height: 100vh         # fill the screen in a kiosk panel view
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `list` | – | Show only this list (`todo.…`). Empty = all lists set to *HA* or *HA + Web*. |
+| `start_list` | – | List selected when the card opens; the tabs stay. |
+| `show_tabs` | `true` | One button per list with the number of open items. |
+| `show_sync_status` | `true` | Web sync state top right. |
+| `compact` | `false` | Less spacing, rows 48 instead of 60 px. |
+| `show_add` | `true` | "What do you need?" field. |
+| `show_tools` | `true` | "Categories" and "Optimise" buttons. |
+| `show_done` | `true` | "Done" section with "Clear done". |
+| `columns` | `auto` | Categories in `auto`, `1`, `2` or `3` columns. |
+| `background` | `transparent` | `transparent` (suits a dark view background) or `card`. |
+| `height` | `100%` | `100%` in a panel view, `100vh` in a kiosk, or e.g. `600px`. |
+
+The card never shows the settings page; lists are chosen in the panel (⚙).
 
 ## Settings
 **In the panel** (⚙ top right, admins only):

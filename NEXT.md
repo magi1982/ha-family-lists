@@ -12,7 +12,7 @@ Neue Ideen zuerst hier sammeln; gebaut wird erst nach „mach es“.
 - Family-Planer-Listen (Ämtli, Erinnerungen) starten mit Aus; Einkaufslisten zuerst.
 - Neues Panel-Design (HA-Farben, Bausteine wie Bifrost): Chips umbrechen statt abschneiden; neues Logo.
 
-## #3 Dashboard-Karte `custom:family-lists-card` (Konzept 04.12., wartet auf „mach es“)
+## #3 Dashboard-Karte `custom:family-lists-card` (Konzept 04.12.; „mach es“ 04.12.; ✅ 0.3.0 mit allen vorgeschlagenen Optionen, ohne ⚙ in der Karte)
 Ziel: dieselben Listen wie im Panel als Karte für das Küchen-Tablet (Panel-Ansicht mit layout-card, Hintergrund #141414,
 Kiosk, keine Kopfzeile). Das Panel bleibt optisch wie es ist.
 
@@ -61,9 +61,6 @@ Kiosk, keine Kopfzeile). Das Panel bleibt optisch wie es ist.
 
 **Doku**: README EN/DE Abschnitt „Dashboard-Karte“ mit YAML-Beispiel; CHANGELOG (EN).
 
-**Offene Fragen**
-1. Welche der vorgeschlagenen Optionen sollen rein?
-2. Soll die Karte für Admins ein ⚙ zum Panel zeigen?
 
 ## Offen
 - Family Planer: Modul „Smarte Listen“ entfernen, sobald diese Integration läuft (Family Planer NEXT.md #78).

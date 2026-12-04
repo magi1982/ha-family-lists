@@ -1,9 +1,17 @@
 # Changelog
 
-## Unreleased
-- `worker/dist/worker.js`: the whole Worker as one file to paste into the Cloudflare dashboard (no Node.js needed); a test runs it against a D1-like SQLite database.
+## 0.3.0
+- **Dashboard card `custom:family-lists-card`** – the same lists as the panel, without a header, for dashboards and
+  kiosk tablets. Fills the full height in a panel view and scrolls inside; touch targets ≥ 48 px; follows the theme.
+  Options with a visual editor: `list`, `start_list`, `show_tabs`, `show_sync_status`, `compact`, `show_add`,
+  `show_tools`, `show_done`, `columns`, `background`, `height`.
+- The integration loads the card itself (no manual resource) with the version in the URL.
+- Panel and card share one component (`family-lists-view`); the DOM is built with `textContent` only – no HTML sinks.
+  ESLint `no-unsanitized` is now an error.
+- Sidebar entry and title: **Family Listen** (German) / **Family Lists** (English).
+- `worker/dist/worker.js`: the whole Worker as one file to paste into the Cloudflare dashboard (no Node.js needed);
+  a test runs it against a D1-like SQLite database.
 - README: setup in the Cloudflare dashboard (way A) next to wrangler (way B).
-
 ## 0.2.0
 - **Settings page in the panel** (⚙, admins only): choose for every list *Off*, *HA* (panel only) or *HA + Web*
   (also on the web page), set the order with arrows, search, category limit (5/10/15/20), web sync state and a link

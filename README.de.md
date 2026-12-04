@@ -13,13 +13,15 @@ Home-Assistant-Zugang auf dem Handy abhaken.
 |---|---|
 | **Listen** | Alle `todo.*`-Entitäten (Microsoft To Do, Google Tasks, Bring!, AnyList, Todoist, HA-Einkaufsliste …). Neue Listen kommen automatisch dazu; private Listen lassen sich auslassen. |
 | **Kategorien** | Eingebautes Wissen (Deutsch/Englisch: Lebensmittel, Drogerie, Haushalt, Werkzeug, Schrauben, Farbe, Garten …), lernt aus jedem Verschieben, höchstens 5–20 Kategorien pro Liste, optional KI für unbekannte Einträge. |
-| **Panel** | Eintrag *Listen* in der Seitenleiste: Reiter pro Liste, hinzufügen, abhaken, verschieben, Kategorien bearbeiten, optimieren. Folgt dem HA-Design (hell/dunkel), funktioniert auf dem Handy. |
+| **Panel** | Eintrag *Family Listen* in der Seitenleiste: Reiter pro Liste, hinzufügen, abhaken, verschieben, Kategorien bearbeiten, optimieren. Folgt dem HA-Design (hell/dunkel), funktioniert auf dem Handy. |
+| **Dashboard-Karte** | `custom:family-lists-card` – dieselben Listen für Dashboards und Kiosk-Tablets. |
 | **Webseite** | Optional. Cloudflare Worker hinter Cloudflare Access. Mobile first, hell/dunkel, als App auf den Home-Bildschirm. Nur abhaken – kein Hinzufügen. |
 | **Voraussetzungen** | Home Assistant 2026.3 oder neuer. Keine Python-Pakete. Webseite: eine Domain bei Cloudflare (Gratis-Plan reicht). |
 
 ## Inhalt
 - [Installation](#installation)
 - [Panel](#panel)
+- [Dashboard-Karte](#dashboard-karte)
 - [Einstellungen](#einstellungen)
 - [Webseite](#webseite)
 - [So ist der Web-Sync gesichert](#so-ist-der-web-sync-gesichert)
@@ -31,7 +33,7 @@ Home-Assistant-Zugang auf dem Handy abhaken.
 2. **Family Lists** installieren, Home Assistant neu starten.
 3. *Einstellungen → Geräte & Dienste → Integration hinzufügen → Family Lists*.
 
-In der Seitenleiste erscheint **Listen**.
+In der Seitenleiste erscheint **Family Listen**.
 
 ## Panel
 - **Reiter** für jede Liste mit der Zahl offener Einträge; die zuletzt gewählte Liste bleibt gemerkt.
@@ -41,6 +43,34 @@ In der Seitenleiste erscheint **Listen**.
 - **Kategorien**: umbenennen, sortieren, hinzufügen, löschen. *Sonstiges* bleibt immer zuletzt.
 - **Optimieren**: sortiert alles neu und fragt (wenn eine KI-Aufgabe gewählt ist) die KI nach unbekannten Einträgen. Läuft im Hintergrund.
 - Oben rechts: Zustand der Webseite (*synchron* / *Fehler*); antippen synchronisiert sofort. ⚙ öffnet die Einstellungen (nur Admins).
+
+## Dashboard-Karte
+`custom:family-lists-card` zeigt dieselben Listen wie das Panel, ohne Kopfzeile – für Dashboards und Kiosk-Tablets.
+Die Integration lädt sie selbst; in der Kartenauswahl heisst sie **Family Listen**.
+
+```yaml
+type: custom:family-lists-card
+show_tabs: true
+show_sync_status: true
+show_tools: false     # „Kategorien“ und „Optimieren“ auf dem Küchen-Tablet ausblenden
+height: 100vh         # in einer Kiosk-Panel-Ansicht den Bildschirm füllen
+```
+
+| Option | Standard | Bedeutung |
+|---|---|---|
+| `list` | – | Nur diese Liste zeigen (`todo.…`). Leer = alle Listen auf *HA* oder *HA + Web*. |
+| `start_list` | – | Liste, die beim Öffnen gewählt ist; die Tabs bleiben. |
+| `show_tabs` | `true` | Ein Knopf pro Liste mit der Zahl offener Einträge. |
+| `show_sync_status` | `true` | Web-Sync-Status oben rechts. |
+| `compact` | `false` | Kleinere Abstände, Zeilen 48 statt 60 px. |
+| `show_add` | `true` | Feld „Was fehlt?“. |
+| `show_tools` | `true` | Knöpfe „Kategorien“ und „Optimieren“. |
+| `show_done` | `true` | Bereich „Erledigt“ mit „Erledigte löschen“. |
+| `columns` | `auto` | Kategorien in `auto`, `1`, `2` oder `3` Spalten. |
+| `background` | `transparent` | `transparent` (passt auf dunklen Ansichts-Hintergrund) oder `card`. |
+| `height` | `100%` | `100%` in einer Panel-Ansicht, `100vh` im Kiosk oder z. B. `600px`. |
+
+Die Karte zeigt nie die Einstellungsseite; die Listen wählst du im Panel (⚙).
 
 ## Einstellungen
 **Im Panel** (⚙ oben rechts, nur Admins):

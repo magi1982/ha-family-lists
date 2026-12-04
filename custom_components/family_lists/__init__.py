@@ -33,12 +33,20 @@ async def _register_frontend(hass: HomeAssistant, manager: FamilyLists) -> None:
         await hass.http.async_register_static_paths(
             [StaticPathConfig(STATIC_URL, str(Path(__file__).parent / "frontend"), False)])
         root["static"] = True
-    version = (await hass.async_add_executor_job(_manifest_version))
-    title = "Listen" if manager.lang == "de" else "Lists"
+    version = await hass.async_add_executor_job(_manifest_version)
+    if root.get("card_url") is None:
+        # dashboard card: loaded in every dashboard, no manual resource; the version keeps browsers from using old files
+        root["card_url"] = card_url(version)
+        frontend.add_extra_js_url(hass, root["card_url"])
+    title = "Family Listen" if manager.lang == "de" else "Family Lists"
     await panel_custom.async_register_panel(
         hass, frontend_url_path=PANEL_URL, webcomponent_name=PANEL_COMPONENT,
         module_url=f"{STATIC_URL}/family-lists-panel.js?v={version}", sidebar_title=title,
         sidebar_icon="mdi:format-list-checks", require_admin=False, config={}, embed_iframe=False)
+
+
+def card_url(version: str) -> str:
+    return f"{STATIC_URL}/family-lists-card.js?v={version}"
 
 
 def _manifest_version() -> str:
@@ -69,4 +77,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: FamilyListsConfigEntry)
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     await manager.async_stop()
     frontend.async_remove_panel(hass, PANEL_URL)
+    if url := hass.data.get(DOMAIN, {}).pop("card_url", None):
+        frontend.remove_extra_js_url(hass, url)
     return ok

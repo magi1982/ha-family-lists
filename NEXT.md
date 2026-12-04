@@ -159,6 +159,48 @@ keine `style=`/Inline-Skripte; Browser-Check aller Designs hell/dunkel, 390 px, 
 1. Seitenhintergrund (Sterne, Verläufe) auch in der Karte zeigen, oder dort nur die Karten-Flächen (Hintergrund der Ansicht bleibt dein #141414)?
 2. Soll die Gerätewahl in HA pro Gerät **und** pro Benutzer gelten, oder nur pro Gerät?
 
+## #6 Icons und Farben pro Kategorie (Konzept 04.12., wartet auf „mach es“)
+Ziel: jede Kategorie hat ein eigenes, gut erkennbares Icon und eine eigene Farbe; auf Wunsch ist auch der
+Hintergrund der Kategorie-Karte in ihrer Farbe gestaltet. Gilt für Panel, Karte und Webseite.
+
+**Icon und Farbe je Kategorie** (Material Design Icons, wie in HA)
+| Kategorie | Icon | Farbe |
+|---|---|---|
+| Blumen & Pflanzen | mdi:flower-tulip | Rosa |
+| Früchte & Gemüse | mdi:fruit-watermelon | Grün |
+| Brot & Backwaren | mdi:baguette | Weizen-Gold |
+| Fleisch, Fisch & Wurst | mdi:food-steak | Rot |
+| Käse, Milch & Eier | mdi:cheese | Butter-Gelb |
+| Frisch & Fertig | mdi:fridge-outline | Mint |
+| Teigwaren, Reis & Backen | mdi:pasta | Orange |
+| Konserven, Saucen & Gewürze | mdi:shaker-outline | Paprika |
+| Frühstück | mdi:coffee | Kaffee-Braun |
+| Süsses & Snacks | mdi:candy | Magenta |
+| Getränke | mdi:bottle-soda-classic | Blau |
+| Tiefkühl | mdi:snowflake | Eis-Cyan |
+| Drogerie & Hygiene | mdi:lotion-plus | Violett |
+| Haushalt & Putzen | mdi:spray-bottle | Petrol |
+| Tierbedarf | mdi:paw | Braun |
+| Sonstiges | mdi:dots-horizontal-circle | Grau |
+Baumarkt-Kategorien (Werkzeug, Schrauben, Farbe, Garten, Elektro, Holz, Sanitär, Büro) bekommen ebenfalls Icon + Farbe.
+Die Farben sind pro Design abgestimmt (hell: gesättigt, dunkel/Weltall: mit leichtem Leuchten, wie die Bifrost-Palette).
+
+**Einstellung „Kategorie-Farben“** (Panel → ⚙ → Design, Karten-Option `category_colors`):
+- **Aus** – alles in der Design-Farbe.
+- **Icon** – Icon-Kreis in der Kategorie-Farbe (Standard).
+- **Karte** – zusätzlich ist der Hintergrund der Kategorie-Karte in ihrer Farbe getönt: farbiger Verlauf, farbige
+  obere Kante und das Icon gross und blass als Wasserzeichen in der Ecke. Text bleibt immer gut lesbar (Kontrast geprüft).
+- Funktioniert mit allen Designs und Stilen (bei Glas: getöntes Glas).
+
+**Technik:** Icon und Farbe pro Kategorie stehen in `shared/categories-style.js` (eine Quelle für alle drei).
+Eigene Kategorien bekommen automatisch ein passendes Icon (Wissen) oder ein neutrales; im Dialog „Kategorien“ kann man
+Icon und Farbe pro Kategorie ändern (Auswahl aus einer festen Liste).
+Webseite: die Icons kommen als kleine SVG-Pfade in die eigene JS-Datei und werden per DOM gebaut (kein Inline-Code);
+die Farben als CSS-Klassen `cat-<schlüssel>` in der eigenen CSS-Datei → CSP bleibt streng.
+
+**Tests:** jede Laden- und Baumarkt-Kategorie hat Icon + Farbe; Kontrast Text/Hintergrund ≥ 4.5:1 in jedem Design für „Karte“;
+ungültige Icons/Farben → Standard; Web-CSS enthält alle `cat-*`-Klassen.
+
 ## Offen
 - Family Planer: Modul „Smarte Listen“ entfernen, sobald diese Integration läuft (Family Planer NEXT.md #78).
 - Übernommene Ideen aus dem Family Planer (#74.5, #74.6): Grundwort zuerst (Apfelsaft → Getränke, Butterkekse → Süsses);

@@ -1,5 +1,6 @@
 // Family Lists – sidebar panel. The whole UI lives in <family-lists-view> (shared with the dashboard card).
-const V = new URL(import.meta.url).search;
+const V = (/^\?v=\d{1,3}\.\d{1,3}\.\d{1,3}$/.exec(new URL(import.meta.url).search) || [''])[0]; // only ?v=x.y.z, nothing else
+// eslint-disable-next-line no-unsanitized/method -- fixed relative path + validated version query (V)
 await import(`./family-lists-view.js${V}`);
 
 class FamilyListsPanel extends HTMLElement {

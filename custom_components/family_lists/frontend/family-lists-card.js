@@ -1,7 +1,9 @@
 // Family Lists – dashboard card "custom:family-lists-card". Same UI as the panel (<family-lists-view>), no header.
 // Loaded automatically by the integration (frontend extra module with a version query) – no manual resource needed.
-const V = new URL(import.meta.url).search;
+const V = (/^\?v=\d{1,3}\.\d{1,3}\.\d{1,3}$/.exec(new URL(import.meta.url).search) || [''])[0]; // only ?v=x.y.z, nothing else
+// eslint-disable-next-line no-unsanitized/method -- fixed relative path + validated version query (V)
 const { CARD_DEFAULTS, cardConfig } = await import(`./family-lists-logic.js${V}`);
+// eslint-disable-next-line no-unsanitized/method -- fixed relative path + validated version query (V)
 await import(`./family-lists-view.js${V}`);
 
 const de = () => String((document.documentElement && document.documentElement.lang) || navigator.language || 'de').toLowerCase().startsWith('de');

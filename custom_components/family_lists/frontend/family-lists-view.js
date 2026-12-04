@@ -3,7 +3,9 @@
 // Security: the DOM is built with createElement/textContent only – list texts can never become HTML.
 // Only the integration's own websocket commands (family_lists/*) and Home Assistant's to-do services are used.
 // The version query of this file (…/family-lists-view.js?v=0.3.0) is passed on, so an update never mixes old and new files.
-const { ICON, MAXC, TXT, ago, cardConfig, fmt, groupItems, moveList, pickList, visibleLists } = await import(`./family-lists-logic.js${new URL(import.meta.url).search}`);
+const V = (/^\?v=\d{1,3}\.\d{1,3}\.\d{1,3}$/.exec(new URL(import.meta.url).search) || [''])[0]; // only ?v=x.y.z, nothing else
+// eslint-disable-next-line no-unsanitized/method -- fixed relative path + validated version query (V)
+const { ICON, MAXC, TXT, ago, cardConfig, fmt, groupItems, moveList, pickList, visibleLists } = await import(`./family-lists-logic.js${V}`);
 
 const SAFE_ATTR = /^(class|id|role|title|icon|type|placeholder|value|maxlength|enterkeyhint|tabindex|disabled|for|name|autocomplete|inputmode|aria-[a-z]+|data-[a-z-]+)$/;
 

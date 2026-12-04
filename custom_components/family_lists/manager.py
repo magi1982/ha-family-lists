@@ -423,6 +423,7 @@ class FamilyLists:
                 "categories": [{"id": c["id"], "name": c["name"], "icon": c.get("icon"), "kb": c.get("kb"),
                                 "color": c.get("color")} for c in lst["categories"]],
                 "food": bool(lst.get("food")), "custom": bool(lst.get("custom")),
+                "hidden_done": self.hidden_done(entity),
                 "map": self.maps.get(entity, {}), "max_categories": self.max_categories,
                 "busy": entity in self._busy, "opt_result": self._opt_result.get(entity),
             })
@@ -461,8 +462,40 @@ class FamilyLists:
             out.append({"entity": entity, "name": self.label(entity),
                         "categories": [{"id": c["id"], "name": c["name"], "kb": c.get("kb"), "color": c.get("color")}
                                        for c in lst["categories"]],
-                        "items": items, "map": self.maps[entity]})
+                        "items": [i for i in items if not (i.get("status") == "completed"
+                                                          and i.get("uid") in hidden)]
+                        if (hidden := set(self.hidden_done(entity))) else items,
+                        "map": self.maps[entity]})
         return out
+
+    # ------------------------------------------------------------------ hidden done items
+    def hidden_done(self, entity: str) -> list[str]:
+        """Done items the list could not delete (e.g. Alexa keeps them): shown nowhere, pruned when gone."""
+        lst = self._list(entity)
+        hidden = [u for u in lst.get("hidden_done", []) if isinstance(u, str)]
+        cached = self._items.get(entity)
+        if cached is not None and hidden:
+            done = {i.get("uid") for i in cached[1] if i.get("status") == "completed"}
+            kept = [u for u in hidden if u in done]
+            if len(kept) != len(hidden):
+                lst["hidden_done"] = kept
+                self.schedule_save()
+            hidden = kept
+        return hidden
+
+    async def async_hide_done(self, entity: str, uids: list[str]) -> int:
+        if entity not in self.entities():
+            raise KeyError(entity)
+        lst = self._list(entity)
+        cur = list(lst.get("hidden_done", []))
+        for u in uids:
+            if isinstance(u, str) and 0 < len(u) <= 255 and u not in cur:
+                cur.append(u)
+        lst["hidden_done"] = cur[-2000:]
+        self.changed()
+        if self.sync is not None:
+            self.sync.schedule(1)
+        return len(lst["hidden_done"])
 
     def forget_items_cache(self, entity: str) -> None:
         self._items.pop(entity, None)

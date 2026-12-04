@@ -28,7 +28,7 @@ def _manager(hass: HomeAssistant) -> FamilyLists | None:
 @callback
 def async_register(hass: HomeAssistant) -> None:
     for handler in (ws_subscribe, ws_optimize, ws_assign, ws_categories, ws_sync_now, ws_settings, ws_store_order,
-                    ws_user_prefs, ws_pair, ws_devices):
+                    ws_user_prefs, ws_pair, ws_devices, ws_hide_done):
         websocket_api.async_register_command(hass, handler)
 
 
@@ -212,3 +212,18 @@ async def ws_devices(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         connection.send_result(msg["id"], {"devices": await sync.async_auth(remove=remove)})
     except SyncError as err:
         connection.send_error(msg["id"], "sync_failed", str(err))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "family_lists/hide_done", vol.Required("list_id"): ENTITY,
+                                  vol.Required("uids"): vol.All([vol.All(str, vol.Length(min=1, max=255))],
+                                                                vol.Length(max=2000))})
+@websocket_api.async_response
+async def ws_hide_done(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Hide done items that the list could not delete (some lists, e.g. Alexa, keep completed items)."""
+    manager = _manager(hass)
+    try:
+        if manager is None:
+            raise KeyError
+        connection.send_result(msg["id"], {"hidden": await manager.async_hide_done(msg["list_id"], msg["uids"])})
+    except KeyError:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "unknown list")

@@ -87,6 +87,7 @@ height: 100vh         # in einer Kiosk-Panel-Ansicht den Bildschirm füllen
 | `page_background` | `false` | Seitenhintergrund des Designs hinter der Karte. |
 | `item_button` | `edit` | Knopf pro Eintrag: `edit` (Text korrigieren, z. B. nach Alexa), `move` (andere Kategorie), `both` oder `none`. Im Panel immer beide. |
 | `show_source` | `true` | Logo und Name der Integration, aus der die Liste kommt (z. B. Alexa), statt des Listen-Icons. |
+| `show_pair` | `true` | Knopf 📱 *Handy koppeln* oben in der Karte. |
 
 Die Karte zeigt nie die Einstellungsseite; die Listen wählst du im Panel (⚙).
 

@@ -375,8 +375,16 @@ class FamilyListsView extends HTMLElement {
         }
       }
     }
+    // some lists (e.g. Alexa) report success but keep completed items: whatever is still there after the
+    // refresh is hidden here, in the card and on the web page
+    await new Promise((r) => setTimeout(r, 4000));
+    const left = new Set((this._items || []).filter((i) => i.status === 'completed').map((i) => i.uid));
+    const stuck = uids.filter((u) => left.has(u));
     this._clearing = false;
-    this._flash(bad ? fmt(this.T.clearPart, { n: ok, m: bad }) : fmt(this.T.cleared, { n: ok }), !!bad);
+    if (stuck.length) {
+      try { await this._ws('family_lists/hide_done', { list_id: l.id, uids: stuck }); } catch (e) { /* shown below */ }
+      this._flash(fmt(this.T.clearHidden, { n: stuck.length }));
+    } else this._flash(bad ? fmt(this.T.clearPart, { n: ok, m: bad }) : fmt(this.T.cleared, { n: ok }), !!bad);
     this._render();
   }
 
@@ -432,7 +440,7 @@ class FamilyListsView extends HTMLElement {
   }
   _pairBtn() {
     const s = this._snap && this._snap.settings;
-    if (!this._panel || !s || s.web_mode !== 'device') return null;
+    if (!s || s.web_mode !== 'device' || (!this._panel && !this._cfg.show_pair)) return null;
     return h('button', { class: 'hb', title: this.T.pairBtn, 'aria-label': this.T.pairBtn, onclick: () => this._openPair() }, icon('mdi:cellphone-link'));
   }
 
@@ -795,13 +803,16 @@ class FamilyListsView extends HTMLElement {
     } else {
       const ls = this._lists(); const l = this._cur();
       const chips = this._snap && ls.length && this._cfg.show_tabs && !this._cfg.list && ls.length > 1 ? this._chips(ls, l) : null;
-      const pill = this._snap ? this._syncPill() : null; const pick = this._pickerBtn();
-      parts.push(h('div', { class: 'root wrap' }, chips || pill || pick ? h('div', { class: 'top' }, chips || h('span', { class: 'sp' }), pill, pick) : null,
+      const pill = this._snap ? this._syncPill() : null; const pick = this._pickerBtn(); const pairB = this._pairBtn();
+      parts.push(h('div', { class: 'root wrap' }, chips || pill || pick || pairB ? h('div', { class: 'top' }, chips || h('span', { class: 'sp' }), pill, pairB, pick) : null,
         h('div', { class: 'scroll' }, h('div', { class: 'page' }, body))));
     }
     parts.push(this._dialog(), this._pickerDialog(), this._pairDialog());
     if (this._msg) parts.push(h('div', { class: `msg${this._msgErr ? ' e' : ''}`, role: 'status' }, this._msg));
+    // keep the height while the content is replaced – otherwise the dashboard jumps to the top
+    const keepH = this.offsetHeight; if (keepH) this.style.minHeight = `${keepH}px`;
     root.replaceChildren(...parts.filter(Boolean));
+    if (keepH) requestAnimationFrame(() => { this.style.minHeight = ''; });
     if (this._panel) this._header();
     if (card) { const s = root.querySelector('.scroll'); if (s) s.scrollTop = scrollTop; }
     if (focusKey) { const i = root.querySelector(`[data-key="${focusKey}"]`); if (i) { i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) { /* search inputs */ } } }

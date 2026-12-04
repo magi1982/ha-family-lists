@@ -42,7 +42,7 @@ export const TXT = {
     decoyOn: 'Tarnseite', decoyOff: 'Code-Eingabe',
     rename: 'Text ändern', renameT: 'Eintrag bearbeiten', renameD: 'Text korrigieren, z. B. wenn Alexa etwas falsch verstanden hat.',
     pairNameD: 'Wie soll das Gerät heissen? So erkennst du es später unter „Gekoppelte Geräte“.', pairMake: 'Code erstellen',
-    clearing: 'Lösche {n} erledigte …', cleared: '{n} erledigte gelöscht.', clearPart: '{n} gelöscht, {m} konnten nicht gelöscht werden.',
+    clearing: 'Lösche {n} erledigte …', cleared: '{n} erledigte gelöscht.', clearPart: '{n} gelöscht, {m} konnten nicht gelöscht werden.', clearHidden: '{n} erledigte ausgeblendet – die Liste (z. B. Alexa) behält sie, hier erscheinen sie nicht mehr.',
     pairOr: 'Oder auf der Webseite eingeben:', pairLeft: 'Noch {m}:{s}', pairGone: 'Abgelaufen', pairNew: 'Neuer Code', pairName: 'Name des Geräts',
     pairDefault: 'Handy', pairIos: 'iPhone: nach dem Scan „Teilen → Zum Home-Bildschirm“ und den Code in der neuen App eingeben.',
     pairErr: 'Die Webseite ist nicht erreichbar – Code konnte nicht erstellt werden.', devT: 'Gekoppelte Geräte',
@@ -92,7 +92,7 @@ export const TXT = {
     decoyOn: 'Decoy page', decoyOff: 'Code field',
     rename: 'Edit text', renameT: 'Edit item', renameD: 'Fix the text, e.g. when a voice assistant got it wrong.',
     pairNameD: 'What should the device be called? That is how you find it later under “Paired devices”.', pairMake: 'Create code',
-    clearing: 'Removing {n} done items …', cleared: '{n} done items removed.', clearPart: '{n} removed, {m} could not be removed.',
+    clearing: 'Removing {n} done items …', cleared: '{n} done items removed.', clearPart: '{n} removed, {m} could not be removed.', clearHidden: '{n} done items hidden – the list (e.g. Alexa) keeps them, they no longer show here.',
     pairOr: 'Or enter it on the web page:', pairLeft: '{m}:{s} left', pairGone: 'Expired', pairNew: 'New code', pairName: 'Device name',
     pairDefault: 'Phone', pairIos: 'iPhone: after scanning, “Share → Add to Home Screen” and enter the code in the new app.',
     pairErr: 'The web page cannot be reached – no code was made.', devT: 'Paired devices',
@@ -113,7 +113,7 @@ export const CARD_DEFAULTS = Object.freeze({
   list: '', start_list: '', show_tabs: true, show_sync_status: true, compact: false, show_add: true,
   show_tools: true, show_done: true, columns: 'auto', background: 'transparent', height: '100%',
   theme: '', style: '', theme_picker: true, category_colors: '', hide_done_after: '', show_checkbox: false,
-  page_background: false, item_button: 'edit', show_source: true,
+  page_background: false, item_button: 'edit', show_source: true, show_pair: true,
 });
 const THEMES_OK = ['ha', 'light', 'dark', 'rainbow', 'space', 'planer'];
 const COLS_OK = ['auto', '1', '2', '3', '4'];
@@ -122,7 +122,7 @@ export function cardConfig(raw) {
   const c = raw && typeof raw === 'object' ? raw : {};
   const out = { ...CARD_DEFAULTS };
   for (const k of ['list', 'start_list']) if (typeof c[k] === 'string' && ENTITY.test(c[k])) out[k] = c[k];
-  for (const k of ['show_tabs', 'show_sync_status', 'compact', 'show_add', 'show_tools', 'show_done', 'theme_picker', 'show_checkbox', 'page_background', 'show_source']) if (typeof c[k] === 'boolean') out[k] = c[k];
+  for (const k of ['show_tabs', 'show_sync_status', 'compact', 'show_add', 'show_tools', 'show_done', 'theme_picker', 'show_checkbox', 'page_background', 'show_source', 'show_pair']) if (typeof c[k] === 'boolean') out[k] = c[k];
   if (THEMES_OK.includes(c.theme)) out.theme = c.theme;
   if (STYLES_OK.includes(c.style)) out.style = c.style;
   if (['off', 'icon', 'card'].includes(c.category_colors)) out.category_colors = c.category_colors;
@@ -155,6 +155,8 @@ export function pickList(lists, remembered, startList) {
  * place: some lists (e.g. CalDAV) move completed items to the end, which made the row jump while it fades out.
  */
 export function groupItems(list, items, fading = new Set(), keepDone = false, pos = null) {
+  const hidden = new Set(list.hidden_done || []);
+  if (hidden.size) items = items.filter((i) => !(i.status === 'completed' && hidden.has(i.uid)));
   const inPlace = (i) => i.status === 'needs_action' || (i.status === 'completed' && (keepDone || fading.has(i.uid)));
   const idx = new Map(items.map((i, n) => [i.uid, n]));
   const key = (i) => (pos && i.status === 'completed' && pos.has(i.uid) ? pos.get(i.uid) - 0.5 : idx.get(i.uid));

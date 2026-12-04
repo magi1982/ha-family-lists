@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.3
+- *Clear done* on lists that keep completed items (e.g. Alexa reports success but the items come back): whatever is
+  still there after the refresh is **hidden** in the panel, the card and on the web page. An item that is ticked open
+  again shows again.
+- The dashboard no longer jumps to the top while the list updates (e.g. during *Clear done*), so scrolling keeps working.
+- **Pair phone** 📱 is now also in the dashboard card (option `show_pair`, default on) – e.g. on a kitchen tablet.
+
 ## 0.4.2
 - **Categories without gaps (masonry):** every category card moves up into the shortest column, so short cards no
   longer leave empty space next to long ones. The store order stays (left to right). The number of columns follows the

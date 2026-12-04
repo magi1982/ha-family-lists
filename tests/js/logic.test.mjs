@@ -100,3 +100,13 @@ test('masonry: shortest column first, no gaps, order kept', async () => {
   assert.equal(cardConfig({ columns: 4 }).columns, '4');
   assert.equal(cardConfig({ columns: '9' }).columns, 'auto');
 });
+
+test('done items the list could not delete stay hidden', () => {
+  const list = { categories: [{ id: 'other', name: 'Sonstiges' }], map: {}, hidden_done: ['2'] };
+  const items = [{ uid: '1', summary: 'A', status: 'needs_action' }, { uid: '2', summary: 'B', status: 'completed' }, { uid: '3', summary: 'C', status: 'completed' }];
+  const g = groupItems(list, items);
+  assert.deepEqual(g.done.map((i) => i.uid), ['3']);
+  // ticked open again: visible again even if it was hidden once
+  assert.equal(groupItems(list, [{ uid: '2', summary: 'B', status: 'needs_action' }]).openCount, 1);
+  assert.equal(cardConfig({}).show_pair, true);
+});

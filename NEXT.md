@@ -266,6 +266,21 @@ ohne Zero Trust und Service-Token.
 - Karten-Option `show_source` (Standard an).
 - Tests: Zuordnung platform → Name/Icon-URL, unbekannte Integration, keine URL aus Fremddaten.
 
+## #10 Kategorien ohne Lücken – Masonry-Layout, responsive (Wunsch 04.12., fürs nächste Update, wartet auf „mach es“)
+Problem: Die Kategorie-Karten liegen in einem Raster mit festen Zeilen; eine hohe Karte (z. B. „Käse, Milch & Eier“)
+macht die ganze Zeile hoch → grosse leere Flächen neben kurzen Karten (Screenshot 04.12., Tablet, 3 Spalten).
+- **Masonry:** Karten stapeln sich pro Spalte direkt untereinander, ohne Leerraum. Umsetzung mit JS-Verteilung auf N Spalten:
+  jede Karte kommt in die gerade kürzeste Spalte (geschätzte Höhe = Kopf + Zeilen × Zeilenhöhe), damit die
+  **Laden-Reihenfolge** von links nach rechts / oben nach unten erhalten bleibt. Kein CSS-`columns` (würde die Reihenfolge
+  spaltenweise von oben nach unten umsortieren).
+- **Responsive nach Platz, nicht nach Bildschirm:** Spaltenzahl aus der Breite der Karte/des Panels
+  (ResizeObserver): < 560 px → 1, < 900 px → 2, < 1300 px → 3, sonst 4. Kartenoption `columns: auto|1|2|3|4` bleibt;
+  `auto` = so. Gilt für Panel und Dashboard-Karte (Tablet hoch/quer passt sich beim Drehen an).
+- Gleicher Abstand (12 px) zwischen allen Karten, keine Mindesthöhe.
+- Beim Abhaken/Ausblenden springen Karten nicht in eine andere Spalte, solange der Fortschrittsbalken läuft
+  (Verteilung erst nach dem Ausblenden neu).
+- Test: Verteilung (Reihenfolge, kürzeste Spalte), Spaltenzahl je Breite; Browser-Check 390 / 768 / 1024 / 1366 px.
+
 ## Offen
 - Family Planer: Modul „Smarte Listen“ entfernen, sobald diese Integration läuft (Family Planer NEXT.md #78).
 - Übernommene Ideen aus dem Family Planer (#74.5, #74.6): Grundwort zuerst (Apfelsaft → Getränke, Butterkekse → Süsses);

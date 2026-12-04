@@ -2,8 +2,12 @@
 // Run: node tools/bundle.mjs   (CI checks that the file is up to date)
 import fs from 'node:fs';
 const src = new URL('../worker/src/', import.meta.url);
-const parts = ['security.js', 'logic.js', 'page.js', 'index.js'].map((f) => {
-  let code = fs.readFileSync(new URL(f, src), 'utf8');
+const STYLE = new URL('../custom_components/family_lists/frontend/family-lists-style.js', import.meta.url);
+const parts = [STYLE, 'security.js', 'logic.js', 'page.js', 'index.js'].map((f) => {
+  let code = fs.readFileSync(f instanceof URL ? f : new URL(f, src), 'utf8');
+  f = f instanceof URL ? 'family-lists-style.js' : f;
+  code = code.replace(/^import \{([^}]+)\} from [^;]+;\n/gm, (m, names) => names.split(',').map((n) => n.trim().split(/\s+as\s+/))
+    .filter((p) => p.length === 2).map(([a, b]) => `const ${b} = ${a};\n`).join(''));
   code = code.replace(/^import [^;]+;\n/gm, '');
   if (f !== 'index.js') code = code.replace(/^export (async function|function|class|const|let)/gm, '$1');
   else code = code.replace(/^export (async function|function)/gm, '$1');

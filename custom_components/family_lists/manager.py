@@ -18,7 +18,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import categories as cats
-from . import listsettings
+from . import listsettings, storeorder
 from .const import (
     AI_MAX_ITEMS,
     AI_TIMEOUT,
@@ -30,7 +30,7 @@ from .const import (
     LIST_READ_TIMEOUT,
     STORAGE_VERSION,
 )
-from .protocol import IdMap, clean_text, list_label
+from .protocol import COLORS, IdMap, clean_text, list_label
 
 _LOGGER = logging.getLogger(__name__)
 ITEMS_CACHE_SECONDS = 600
@@ -44,7 +44,7 @@ class FamilyLists:
         self.hass = hass
         self.entry = entry
         self._store: Store = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
-        self.data: dict[str, Any] = {"lists": {}, "ids": {}, "settings": {}}
+        self.data: dict[str, Any] = {"lists": {}, "ids": {}, "settings": {}, "users": {}}
         self.ids = IdMap()
         self.maps: dict[str, dict[str, str]] = {}
         self._items: dict[str, tuple[datetime, list[dict]]] = {}
@@ -101,7 +101,7 @@ class FamilyLists:
         # keep modes of lists that are unavailable right now
         modes = {e: m for e, m in (self.settings.get("modes") or {}).items() if e not in known}
         modes.update(clean["modes"])
-        self.data["settings"] = {"modes": modes, "order": clean["order"], "max_categories": clean["max_categories"]}
+        self.data["settings"] = {"modes": modes, **{k: v for k, v in clean.items() if k != "modes"}}
         for lst in self.data["lists"].values():
             lst["max_categories"] = clean["max_categories"]
         self.changed()
@@ -126,6 +126,8 @@ class FamilyLists:
             self.data["lists"] = lists if isinstance(lists, dict) else {}
             settings = stored.get("settings")
             self.data["settings"] = settings if isinstance(settings, dict) else {}
+            users = stored.get("users")
+            self.data["users"] = users if isinstance(users, dict) else {}
             self.ids = IdMap.load(stored.get("ids"))
 
     @callback
@@ -236,7 +238,12 @@ class FamilyLists:
             if last is None or dt_util.utcnow() - last > timedelta(seconds=60):
                 self._ai_last[entity] = dt_util.utcnow()
                 ai = await self._ai(lst, leftovers, entity)
-        result = cats.optimize(lst, open_names, self.lang, dt_util.now().date().isoformat(), ai)
+        today = dt_util.now().date().isoformat()
+        result = cats.optimize(lst, open_names, self.lang, today, ai)
+        if listsettings.display(self.settings)["store_order"]:
+            lst["food"] = storeorder.is_food(open_names, bool(lst.get("food")))
+            if lst["food"] and not lst.get("custom"):
+                storeorder.organize(lst, open_names, self.lang, today)
         new_map = cats.item_map(lst, names)
         changed = json.dumps([lst["categories"], lst["assignments"]], sort_keys=True) != before
         if changed or new_map != self.maps.get(entity):
@@ -297,6 +304,7 @@ class FamilyLists:
         if entity not in self.entities():
             raise KeyError(entity)
         lst = self._list(entity)
+        before = [dict(c) for c in lst["categories"]]
         old = {c["id"]: c for c in lst["categories"]}
         today = dt_util.now().date().isoformat()
         new = []
@@ -308,12 +316,19 @@ class FamilyLists:
                                    "last_used": today}
             cat = {**cat, "name": clean_text(spec.get("name") or cat.get("name"), 40) or "?",
                    "icon": _icon(spec.get("icon"), cat.get("icon") or "mdi:tag-outline")}
+            color = spec.get("color")
+            if color in COLORS:
+                cat["color"] = color
+            elif color == "" or color is None:
+                cat.pop("color", None)
             if cat["id"] != cats.OTHER:
                 new.append(cat)
         other = old.get(cats.OTHER) or {"id": cats.OTHER, "name": cats.other_name(self.lang),
                                        "icon": "mdi:dots-horizontal-circle-outline", "kb": None, "keywords": [],
                                        "last_used": None}
         lst["categories"] = new[: self.max_categories - 1] + [other]
+        if storeorder.mark_custom(before, lst["categories"]):
+            lst["custom"] = True
         keep = {c["id"] for c in lst["categories"]}
         lst["assignments"] = {k: v for k, v in lst["assignments"].items() if v in keep}
         self.changed()
@@ -332,6 +347,53 @@ class FamilyLists:
         if self.sync is not None:
             self.sync.schedule()
 
+    async def async_store_order(self, entity: str, apply: bool, reset_names: bool) -> dict[str, Any]:
+        """Preview or apply the store order for one list (button in the categories dialog)."""
+        if entity not in self.entities():
+            raise KeyError(entity)
+        items = await self.async_items(entity) or []
+        open_names = [i["summary"] for i in items if i.get("summary") and i.get("status") == "needs_action"]
+        lst = self._list(entity)
+        before, after, work = storeorder.preview(lst, open_names, self.lang, dt_util.now().date().isoformat(),
+                                                 reset_names)
+        if apply:
+            work["food"] = True
+            self.data["lists"][entity] = work
+            self.maps[entity] = cats.item_map(work, [i["summary"] for i in items if i.get("summary")])
+            self.changed()
+            if self.sync is not None:
+                self.sync.schedule()
+        return {"before": before, "after": after}
+
+    # ------------------------------------------------------------------ design per user
+    def user_prefs(self, user_id: str | None) -> dict[str, str]:
+        return listsettings.user_prefs(self.data["users"].get(user_id or "", {}))
+
+    async def async_set_user_prefs(self, user_id: str, prefs: dict) -> None:
+        users = self.data["users"]
+        clean = listsettings.user_prefs(prefs)
+        if clean:
+            users[user_id] = clean
+        else:
+            users.pop(user_id, None)
+        if len(users) > 100:  # bounded: oldest entries go
+            for key in list(users)[: len(users) - 100]:
+                users.pop(key, None)
+        self.changed()
+
+    def planer_theme(self) -> list[str] | None:
+        """Design and style of the Family Planer, if it is installed and loaded."""
+        for entry in self.hass.config_entries.async_entries("family_planer"):
+            planner = getattr(entry, "runtime_data", None)
+            if planner is None or not hasattr(planner, "theme"):
+                continue
+            try:
+                name, style = planner.theme()
+            except Exception:  # noqa: BLE001 - another integration; never break because of it
+                return None
+            return [name if name in listsettings.THEMES else "ha", style if style in listsettings.STYLES else "standard"]
+        return None
+
     # ------------------------------------------------------------------ views
     def snapshot(self) -> dict[str, Any]:
         out = []
@@ -345,7 +407,9 @@ class FamilyLists:
                 "icon": (st.attributes.get("icon") if st else None) or "mdi:format-list-checks",
                 "available": bool(st and st.state not in ("unavailable", "unknown")),
                 "open": int(st.state) if st and st.state.isdigit() else None,
-                "categories": [{"id": c["id"], "name": c["name"], "icon": c.get("icon")} for c in lst["categories"]],
+                "categories": [{"id": c["id"], "name": c["name"], "icon": c.get("icon"), "kb": c.get("kb"),
+                                "color": c.get("color")} for c in lst["categories"]],
+                "food": bool(lst.get("food")), "custom": bool(lst.get("custom")),
                 "map": self.maps.get(entity, {}), "max_categories": self.max_categories,
                 "busy": entity in self._busy, "opt_result": self._opt_result.get(entity),
             })
@@ -364,7 +428,8 @@ class FamilyLists:
             rows.append({"id": entity, "name": self.label(entity), "mode": self.mode(entity), "open": open_items,
                          "icon": (st.attributes.get("icon") if st else None) or "mdi:format-list-checks",
                          "managed": (self._platform(entity) or "") in listsettings.OFF_PLATFORMS})
-        return {"lists": rows, "max_categories": self.max_categories,
+        return {"lists": rows, "max_categories": self.max_categories, **listsettings.display(self.settings),
+                "planer": self.planer_theme(),
                 "web_ready": bool(self.sync is not None and self.sync.cfg is not None)}
 
     async def async_web_lists(self) -> list[dict]:
@@ -378,7 +443,8 @@ class FamilyLists:
             if entity not in self.maps:
                 self.maps[entity] = cats.item_map(lst, [i["summary"] for i in items if i.get("summary")])
             out.append({"entity": entity, "name": self.label(entity),
-                        "categories": [{"id": c["id"], "name": c["name"]} for c in lst["categories"]],
+                        "categories": [{"id": c["id"], "name": c["name"], "kb": c.get("kb"), "color": c.get("color")}
+                                       for c in lst["categories"]],
                         "items": items, "map": self.maps[entity]})
         return out
 

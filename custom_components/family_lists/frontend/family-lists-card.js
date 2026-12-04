@@ -20,7 +20,14 @@ const LABELS = {
     columns: ['Spalten', 'Kategorien in automatisch, 1, 2 oder 3 Spalten.'],
     background: ['Hintergrund', 'Transparent passt auf einen dunklen Ansichts-Hintergrund.'],
     height: ['Höhe', 'z. B. 100% (Panel-Ansicht), 100vh (Kiosk) oder 600px.'],
-    o: { auto: 'Automatisch', transparent: 'Transparent', card: 'Kartenfarbe' },
+    theme: ['Design', 'Fest für diese Karte. Leer = Wahl der Person (Palette oben rechts) bzw. Standard aus den Einstellungen.'],
+    style: ['Stil', 'Standard, Transparent oder Glas (durchscheinend mit Unschärfe). Leer = wie gewählt.'],
+    theme_picker: ['Design-Wähler zeigen', 'Palette oben rechts; die Wahl gilt pro Benutzer.'],
+    category_colors: ['Kategorie-Farben', 'Leer = wie in den Einstellungen. Icon = farbiger Kreis, Karte = auch der Hintergrund.'],
+    hide_done_after: ['Erledigte ausblenden nach', 'Leer = wie in den Einstellungen. So lange bleibt ein abgehakter Eintrag sichtbar.'],
+    show_checkbox: ['Kreis zum Abhaken zeigen', 'Standard aus: die ganze Zeile antippen.'],
+    page_background: ['Seitenhintergrund des Designs', 'Zeigt Sterne/Verläufe des Designs hinter der Karte. Aus = Hintergrund der Ansicht bleibt sichtbar.'],
+    o: { auto: 'Automatisch', transparent: 'Transparent', card: 'Kartenfarbe', '': 'Wie Einstellungen', ha: 'Standard', light: 'Hell', dark: 'Dunkel', rainbow: 'Regenbogen', space: 'Weltall', planer: 'Wie Family Planer', standard: 'Standard', glass: 'Glas', off: 'Aus', icon: 'Icon', cardc: 'Karte', 0: 'Sofort', 3: '3 s', 5: '5 s', 10: '10 s', '-1': 'Nie' },
   },
   en: {
     list: ['Only this list', 'Empty = all lists set to “HA” or “HA + Web” in Family Lists.'],
@@ -34,7 +41,14 @@ const LABELS = {
     columns: ['Columns', 'Categories in automatic, 1, 2 or 3 columns.'],
     background: ['Background', 'Transparent suits a dark view background.'],
     height: ['Height', 'e.g. 100% (panel view), 100vh (kiosk) or 600px.'],
-    o: { auto: 'Automatic', transparent: 'Transparent', card: 'Card colour' },
+    theme: ['Design', 'Fixed for this card. Empty = the person\'s choice (palette top right) or the default of the settings.'],
+    style: ['Style', 'Standard, Transparent or Glass (see-through with blur). Empty = as chosen.'],
+    theme_picker: ['Show design picker', 'Palette top right; the choice is saved per user.'],
+    category_colors: ['Category colours', 'Empty = as in the settings. Icon = coloured circle, Card = the background too.'],
+    hide_done_after: ['Hide done items after', 'Empty = as in the settings. How long a ticked item stays visible.'],
+    show_checkbox: ['Show tick circle', 'Default off: tap the whole row.'],
+    page_background: ['Page background of the design', 'Shows stars/gradients of the design behind the card. Off = the view background stays visible.'],
+    o: { auto: 'Automatic', transparent: 'Transparent', card: 'Card colour', '': 'As in settings', ha: 'Standard', light: 'Light', dark: 'Dark', rainbow: 'Rainbow', space: 'Space', planer: 'Like Family Planer', standard: 'Standard', glass: 'Glass', off: 'Off', icon: 'Icon', cardc: 'Card', 0: 'At once', 3: '3 s', 5: '5 s', 10: '10 s', '-1': 'Never' },
   },
 };
 
@@ -54,7 +68,9 @@ class FamilyListsCard extends HTMLElement {
   }
   setConfig(config) {
     if (config && typeof config !== 'object') throw new Error('Invalid configuration');
-    this._config = cardConfig(config);
+    const raw = { ...(config || {}) };
+    if (typeof raw.hide_done_after === 'string' && /^-?\d+$/.test(raw.hide_done_after)) raw.hide_done_after = Number(raw.hide_done_after);
+    this._config = cardConfig(raw);
     this.style.setProperty('--fl-height', this._config.height === 'auto' ? 'auto' : this._config.height);
     this._card.classList.toggle('transparent', this._config.background === 'transparent');
     this._view.setConfig(this._config, false);
@@ -62,7 +78,7 @@ class FamilyListsCard extends HTMLElement {
   set hass(h) { this._view.hass = h; }
   getCardSize() { return 8; }
   getGridOptions() { return { columns: 'full', rows: 8, min_rows: 4 }; }
-  static getStubConfig() { return { show_tabs: true, show_sync_status: true }; }
+  static getStubConfig() { return { show_tabs: true, show_sync_status: true, theme_picker: true }; }
   static getConfigForm() {
     const L = LABELS[de() ? 'de' : 'en'];
     const bool = (name) => ({ name, selector: { boolean: {} } });
@@ -70,7 +86,11 @@ class FamilyListsCard extends HTMLElement {
       schema: [
         { name: 'list', selector: { entity: { domain: 'todo' } } },
         { name: 'start_list', selector: { entity: { domain: 'todo' } } },
-        { type: 'grid', name: '', schema: [bool('show_tabs'), bool('show_sync_status'), bool('show_add'), bool('show_tools'), bool('show_done'), bool('compact')] },
+        { type: 'grid', name: '', schema: [bool('show_tabs'), bool('show_sync_status'), bool('show_add'), bool('show_tools'), bool('show_done'), bool('compact'), bool('theme_picker'), bool('show_checkbox'), bool('page_background')] },
+        { name: 'theme', selector: { select: { mode: 'dropdown', options: ['', 'ha', 'light', 'dark', 'rainbow', 'space', 'planer'].map((v) => ({ value: v, label: L.o[v] })) } } },
+        { name: 'style', selector: { select: { mode: 'dropdown', options: ['', 'standard', 'transparent', 'glass'].map((v) => ({ value: v, label: L.o[v] })) } } },
+        { name: 'category_colors', selector: { select: { mode: 'dropdown', options: [['', ''], ['off', 'off'], ['icon', 'icon'], ['card', 'cardc']].map(([v, k]) => ({ value: v, label: L.o[k] })) } } },
+        { name: 'hide_done_after', selector: { select: { mode: 'dropdown', options: [['', ''], [0, 0], [3, 3], [5, 5], [10, 10], [-1, '-1']].map(([v, k]) => ({ value: v === '' ? '' : String(v), label: L.o[k] })) } } },
         { name: 'columns', selector: { select: { mode: 'dropdown', options: ['auto', '1', '2', '3'].map((v) => ({ value: v, label: L.o[v] || v })) } } },
         { name: 'background', selector: { select: { mode: 'dropdown', options: ['transparent', 'card'].map((v) => ({ value: v, label: L.o[v] })) } } },
         { name: 'height', selector: { text: {} } },

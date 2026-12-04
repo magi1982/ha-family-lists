@@ -211,3 +211,34 @@ test('errors never echo details and unknown routes are 404/405', async () => {
   const res = await call(new Request('http://lists.example.org/', { headers }));
   assert.equal(res.status, 400);
 });
+
+// ------------------------------------------------------------------------------------------------ 0.4: display settings and category styles
+test('0.4 snapshot: ui and category styles are validated, old snapshots still work', async () => {
+  const base = () => ({ v: 1, at: 1, ui: { cc: 'card', hide: 5 }, lists: [{ id: uuid(), name: 'Einkauf',
+    cats: [{ id: 'dairy', name: 'Käse, Milch & Eier', k: 'dairy', co: '' }, { id: 'c1', name: 'Eigene', k: '', co: 'violet' }], items: [] }] });
+  assert.deepEqual(validateSnapshot(base()).ui, { cc: 'card', hide: 5 });
+  const old = { v: 1, at: 1, lists: [{ id: uuid(), name: 'x', cats: [{ id: 'other', name: 'Sonstiges' }], items: [] }] };
+  assert.doesNotThrow(() => validateSnapshot(old));
+  const bad = [
+    (s) => { s.ui.cc = 'neon'; }, (s) => { s.ui.hide = 7; }, (s) => { s.ui.x = 1; }, (s) => { s.ui = 'card'; },
+    (s) => { s.lists[0].cats[0].co = 'url(x)'; }, (s) => { s.lists[0].cats[0].k = 'A<b>'; }, (s) => { delete s.lists[0].cats[0].co; },
+    (s) => { s.lists[0].cats[0].icon = 'mdi:x'; },
+  ];
+  for (const f of bad) { const s = base(); f(s); assert.throws(() => validateSnapshot(s), JSON.stringify(s.ui)); }
+  await upload(base());
+  const page = await (await call(new Request(ORIGIN + '/api/lists', { headers: { 'cf-access-jwt-assertion': await userJwt() } }))).json();
+  assert.deepEqual(page.ui, { cc: 'card', hide: 5 });
+  assert.equal(page.lists[0].cats[1].co, 'violet');
+});
+
+test('page assets: no inline code, design classes present', async () => {
+  const get = async (p) => call(new Request(ORIGIN + p, { headers: { 'cf-access-jwt-assertion': await userJwt() } }));
+  const html = await (await get('/')).text();
+  assert.doesNotMatch(html, /<script>|<style|style="|\son[a-z]+="/i);
+  const css = await (await get('/app.css')).text();
+  for (const c of ['.t-light', '.t-dark', '.t-rainbow', '.t-space', '.s-glass', '.cc-violet', '.sec.tint']) assert.ok(css.includes(c), c);
+  const js = await (await get('/app.js')).text();
+  assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|eval\(|new Function/);
+  const res = await get('/');
+  assert.match(res.headers.get('content-security-policy'), /default-src 'none'/);
+});

@@ -226,6 +226,34 @@ in der Liste stehen, bis „Erledigte löschen“).
 **Tests:** Zustände offen → erledigt (wartend) → ausgeblendet; Rückgängig innerhalb der Frist; Frist „nie“/„sofort“;
 Wert-Prüfung (nur erlaubte Werte); Web speichert die Wahl pro Gerät; Browser-Check Touch und Tastatur.
 
+## #8 Geräte koppeln mit Einmal-Code statt Cloudflare Access (Konzept 04.12.; „mach das“ 04.12.; nach 0.4.0 als 0.5.0)
+Ziel: Webseite unter eigener Subdomain per CNAME bei einem fremden DNS-Anbieter (z. B. `listen.example.org` → `<projekt>.pages.dev`),
+ohne Zero Trust und Service-Token.
+- **Hosting:** Cloudflare Pages (Direct Upload, `_worker.js` im Advanced Mode) – derselbe Code wie der Worker, D1-Binding `DB`.
+  Workers erlauben keine fremde Domain per CNAME, Pages schon.
+- **Koppeln:** In HA *Webseite → Gerät hinzufügen* (Name, z. B. „Handy A“). HA erzeugt einen 6-stelligen Code (secrets),
+  gültig **einmal**, **10 Minuten**, **3 Versuche**; HA schickt nur den HMAC des Codes signiert hinaus (ausgehend, wie bisher).
+  Auf der Seite: ein Feld *Code eingeben*. Richtig → Gerät bekommt 256-Bit-Zufallsschlüssel als Cookie
+  (`__Host-`, HttpOnly, Secure, SameSite=Strict, Path=/); in D1 liegt nur der Hash.
+- **QR-Code:** Knopf *Handy koppeln* oben im Panel (für alle HA-Benutzer – Entscheid 04.12.) → Dialog mit QR-Code + Code in Ziffern + Countdown 10 min.
+  QR = `https://<seite>/#pair=482913` – der Code steht im **Fragment** (geht nie an den Server, nicht in Referer/Logs);
+  die Seite liest ihn, schickt ihn per POST und löscht ihn sofort aus der Adresse (`history.replaceState`). Code danach verbraucht.
+  QR wird in HA lokal erzeugt (eigener kleiner Encoder oder kleine MIT-Bibliothek, vendored, mit Lizenz) und als SVG per DOM
+  gezeichnet – kein Online-QR-Dienst. Referrer-Policy `no-referrer`.
+  iPhone: Home-Bildschirm-Apps haben eigene Cookies. Darum in Safari (nicht als App geöffnet) Code **nicht** verbrauchen, sondern
+  zeigen: *Teilen → Zum Home-Bildschirm, dann dort öffnen* – die App übernimmt den Code automatisch? Nein (start_url fest) →
+  die App zeigt das Code-Feld, die Ziffern stehen gross in Safari zum Abtippen. Daneben Knopf *Nur hier im Browser verwenden*.
+  Android/Desktop: Code sofort verbrauchen (Browser und installierte App teilen Cookies).
+- **Gültigkeit:** bis du das Gerät in HA entfernst. Bei jedem Besuch wird das Cookie erneuert (gleitend); nach X Tagen ohne Nutzung
+  verfällt es (Einstellung, Vorschlag 90). Hinweis iPhone: Safari kann Cookies hinter CNAME auf 7 Tage kürzen – durch das
+  Erneuern bei jedem Besuch bleibt man gekoppelt, solange die Seite mind. 1× pro Woche geöffnet wird; sonst neuer Code.
+- **HA:** Liste der gekoppelten Geräte (Name, gekoppelt am, zuletzt gesehen – keine IP), *Entfernen* pro Gerät, *Alle entfernen*.
+- **Sync:** bleibt HMAC A/B + Nonce + ±60 s; ohne Service-Token. Sync-Pfade nehmen nie ein Geräte-Cookie an, Seiten-Pfade nie eine Signatur.
+- **Schutz:** Rate-Limit pro IP und global auf den Code-Endpunkt; kein dauerhaftes Aussperren (Code verfällt einfach);
+  gleiche Antwortzeit bei falschem/abgelaufenem Code; CSRF wie bisher; CSP unverändert.
+- **Weg:** Access bleibt als Option für Domains bei Cloudflare (Einstellung *Anmeldung: Access | Gerätecode*).
+- Tests: Code einmalig, Ablauf, 3 Versuche, Replay, Cookie-Flags, Entfernen wirkt sofort, Sync ohne Cookie / Seite ohne Signatur.
+
 ## Offen
 - Family Planer: Modul „Smarte Listen“ entfernen, sobald diese Integration läuft (Family Planer NEXT.md #78).
 - Übernommene Ideen aus dem Family Planer (#74.5, #74.6): Grundwort zuerst (Apfelsaft → Getränke, Butterkekse → Süsses);

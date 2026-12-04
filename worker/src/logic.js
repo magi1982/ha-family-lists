@@ -1,4 +1,5 @@
 // Data rules of the Worker: strict validation of the snapshot from Home Assistant and of the ticks from the page.
+import { CC_CHOICES as UI_CC, COLOR_KEYS, HIDE_CHOICES as UI_HIDE } from '../../custom_components/family_lists/frontend/family-lists-style.js';
 
 export const MAX_BODY = 1024 * 1024;
 export const MAX_LISTS = 50;
@@ -6,6 +7,8 @@ export const MAX_ITEMS = 500;
 export const MAX_CATS = 21;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const CAT = /^[a-z0-9_]{1,24}$/;
+const KB = /^[a-z_]{0,24}$/;
+export const UI_DEFAULT = Object.freeze({ cc: 'icon', hide: 5 });
 
 export const isId = (v) => typeof v === 'string' && UUID.test(v);
 const isStr = (v, max) => typeof v === 'string' && v.length <= max;
@@ -14,15 +17,24 @@ const exactKeys = (o, keys) => o && typeof o === 'object' && !Array.isArray(o)
 
 /** Returns a clean copy of the snapshot or throws. Unknown fields anywhere are rejected. */
 export function validateSnapshot(data) {
-  if (!exactKeys(data, ['v', 'at', 'lists']) || data.v !== 1 || !Number.isInteger(data.at) || data.at < 0) throw new Error('schema');
+  // 0.1–0.3 sent no "ui"; 0.4 sends {cc, hide}
+  const withUi = exactKeys(data, ['v', 'at', 'ui', 'lists']);
+  if ((!withUi && !exactKeys(data, ['v', 'at', 'lists'])) || data.v !== 1 || !Number.isInteger(data.at) || data.at < 0) throw new Error('schema');
+  let ui = { ...UI_DEFAULT };
+  if (withUi) {
+    if (!exactKeys(data.ui, ['cc', 'hide']) || !UI_CC.includes(data.ui.cc) || !UI_HIDE.includes(data.ui.hide)) throw new Error('schema');
+    ui = { cc: data.ui.cc, hide: data.ui.hide };
+  }
   if (!Array.isArray(data.lists) || data.lists.length > MAX_LISTS) throw new Error('schema');
   const seen = new Set();
   const lists = data.lists.map((l) => {
     if (!exactKeys(l, ['id', 'name', 'cats', 'items']) || !isId(l.id) || !isStr(l.name, 60)) throw new Error('schema');
     if (!Array.isArray(l.cats) || l.cats.length > MAX_CATS || !Array.isArray(l.items) || l.items.length > MAX_ITEMS) throw new Error('schema');
     const cats = l.cats.map((c) => {
-      if (!exactKeys(c, ['id', 'name']) || !CAT.test(c.id) || !isStr(c.name, 40)) throw new Error('schema');
-      return { id: c.id, name: c.name };
+      const styled = exactKeys(c, ['id', 'name', 'k', 'co']);
+      if ((!styled && !exactKeys(c, ['id', 'name'])) || !CAT.test(c.id) || !isStr(c.name, 40)) throw new Error('schema');
+      if (styled && (!KB.test(c.k) || (c.co !== '' && !COLOR_KEYS.includes(c.co)))) throw new Error('schema');
+      return { id: c.id, name: c.name, k: styled ? c.k : '', co: styled ? c.co : '' };
     });
     const items = l.items.map((i) => {
       if (!exactKeys(i, ['id', 't', 'c', 'd']) || !isId(i.id) || !isStr(i.t, 200) || !CAT.test(i.c) || typeof i.d !== 'boolean') throw new Error('schema');
@@ -34,7 +46,7 @@ export function validateSnapshot(data) {
     seen.add(l.id);
     return { id: l.id, name: l.name, cats, items };
   });
-  return { v: 1, at: data.at, lists };
+  return { v: 1, at: data.at, ui, lists };
 }
 
 export function itemIndex(snapshot) {
@@ -62,11 +74,12 @@ export function changesAnswer(snapshot, changes) {
 
 /** What the page sees: the snapshot with the not yet synced ticks applied ("p" = pending). */
 export function pageView(snapshot, changes) {
-  if (!snapshot) return { v: 1, at: 0, lists: [] };
+  if (!snapshot) return { v: 1, at: 0, ui: { ...UI_DEFAULT }, lists: [] };
   const pending = new Map(changes.map((c) => [c.id, c.done]));
   return {
     v: 1,
     at: snapshot.at,
+    ui: snapshot.ui || { ...UI_DEFAULT },
     lists: snapshot.lists.map((l) => ({
       id: l.id, name: l.name, cats: l.cats,
       items: l.items.map((i) => {

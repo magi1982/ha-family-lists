@@ -8,8 +8,10 @@ from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 
+from . import listsettings
 from .const import DOMAIN
 from .manager import FamilyLists
+from .protocol import COLORS
 
 ENTITY = vol.All(str, vol.Length(min=6, max=255), vol.Match(r"^todo\.[a-z0-9_]+$"))
 CAT_ID = vol.All(str, vol.Length(min=1, max=24), vol.Match(r"^[a-z0-9_]+$"))
@@ -24,7 +26,8 @@ def _manager(hass: HomeAssistant) -> FamilyLists | None:
 
 @callback
 def async_register(hass: HomeAssistant) -> None:
-    for handler in (ws_subscribe, ws_optimize, ws_assign, ws_categories, ws_sync_now, ws_settings):
+    for handler in (ws_subscribe, ws_optimize, ws_assign, ws_categories, ws_sync_now, ws_settings, ws_store_order,
+                    ws_user_prefs):
         websocket_api.async_register_command(hass, handler)
 
 
@@ -39,7 +42,8 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     @callback
     def forward() -> None:
         connection.send_message(websocket_api.event_message(
-            msg["id"], {**manager.snapshot(), "admin": bool(connection.user and connection.user.is_admin)}))
+            msg["id"], {**manager.snapshot(), "admin": bool(connection.user and connection.user.is_admin),
+                        "user_prefs": manager.user_prefs(connection.user.id if connection.user else None)}))
 
     connection.subscriptions[msg["id"]] = manager.add_listener(forward)
     connection.send_result(msg["id"])
@@ -77,7 +81,8 @@ async def ws_assign(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     vol.Required("type"): "family_lists/categories", vol.Required("list_id"): ENTITY,
     vol.Required("categories"): vol.All([{vol.Optional("id"): vol.Any(None, CAT_ID),
                                          vol.Required("name"): vol.All(str, vol.Length(max=40)),
-                                         vol.Optional("icon"): vol.All(str, vol.Length(max=64))}],
+                                         vol.Optional("icon"): vol.All(str, vol.Length(max=64)),
+                                         vol.Optional("color"): vol.Any(None, "", vol.In(list(COLORS)))}],
                                         vol.Length(max=25))})
 @websocket_api.async_response
 async def ws_categories(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
@@ -106,7 +111,12 @@ async def ws_sync_now(hass: HomeAssistant, connection: websocket_api.ActiveConne
     vol.Required("type"): "family_lists/settings",
     vol.Required("modes"): vol.All({ENTITY: vol.In(["off", "ha", "web"])}, vol.Length(max=500)),
     vol.Required("order"): vol.All([ENTITY], vol.Length(max=500)),
-    vol.Required("max_categories"): vol.In([5, 10, 15, 20])})
+    vol.Required("max_categories"): vol.In([5, 10, 15, 20]),
+    vol.Optional("store_order"): bool,
+    vol.Optional("theme"): vol.In(list(listsettings.THEME_DEFAULTS)),
+    vol.Optional("style"): vol.In(list(listsettings.STYLES)),
+    vol.Optional("category_colors"): vol.In(list(listsettings.CAT_COLORS)),
+    vol.Optional("hide_done_after"): vol.In(list(listsettings.HIDE_AFTER))})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_settings(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
@@ -115,5 +125,36 @@ async def ws_settings(hass: HomeAssistant, connection: websocket_api.ActiveConne
     if manager is None:
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "not loaded")
         return
-    await manager.async_save_settings({k: msg[k] for k in ("modes", "order", "max_categories")})
+    keys = ("modes", "order", "max_categories", "store_order", "theme", "style", "category_colors", "hide_done_after")
+    current = listsettings.display(manager.settings)
+    await manager.async_save_settings({**current, **{k: msg[k] for k in keys if k in msg}})
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): "family_lists/store_order", vol.Required("list_id"): ENTITY,
+                                  vol.Optional("apply", default=False): bool,
+                                  vol.Optional("reset_names", default=False): bool})
+@websocket_api.async_response
+async def ws_store_order(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Preview (apply=false) or apply the store order to one list."""
+    manager = _manager(hass)
+    try:
+        if manager is None:
+            raise KeyError
+        connection.send_result(msg["id"], await manager.async_store_order(msg["list_id"], msg["apply"], msg["reset_names"]))
+    except KeyError:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "unknown list")
+
+
+@websocket_api.websocket_command({vol.Required("type"): "family_lists/user_prefs",
+                                  vol.Optional("theme"): vol.Any(None, vol.In(list(listsettings.THEME_DEFAULTS))),
+                                  vol.Optional("style"): vol.Any(None, vol.In(list(listsettings.STYLES)))})
+@websocket_api.async_response
+async def ws_user_prefs(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The design a person chose with the picker (per Home Assistant user). Empty = back to the default."""
+    manager = _manager(hass)
+    if manager is None or connection.user is None:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "not loaded")
+        return
+    await manager.async_set_user_prefs(connection.user.id, {k: msg.get(k) for k in ("theme", "style")})
     connection.send_result(msg["id"])

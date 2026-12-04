@@ -26,7 +26,7 @@ def test_imports_pass_the_version_on():
         text = (FRONT / name).read_text(encoding="utf-8")
         for imp in re.findall(r"import\(`\./[^`]+`\)", text):
             assert "new URL(import.meta.url).search" in text and "${" in imp, (name, imp)
-        assert not re.search(r"^import .+ from '\./", text, re.M), name
+        assert not re.search(r"^import .+ from '\./", text, re.MULTILINE), name
 
 
 def test_no_html_sinks_in_shared_ui():

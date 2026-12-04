@@ -36,7 +36,13 @@ KEY_BYTES = 32
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 _HEX = re.compile(r"^[0-9a-f]+$")
 _CAT_ID = re.compile(r"^[a-z0-9_]{1,24}$")
-_EMAIL = re.compile(r"^\s*([^\s@]+)@[^\s@]+\.[^\s@]+\s*(.*)$", re.U)
+_KB = re.compile(r"^[a-z_]{1,24}$")
+# category colour names (same list as COLORS in frontend/family-lists-style.js)
+COLORS = ("pink", "green", "wheat", "red", "butter", "mint", "orange", "paprika", "coffee", "magenta", "blue", "ice",
+          "violet", "teal", "brown", "grey")
+UI_CATEGORY_COLORS = ("off", "icon", "card")
+UI_HIDE = (0, 3, 5, 10, -1)
+_EMAIL = re.compile(r"^\s*([^\s@]+)@[^\s@]+\.[^\s@]+\s*(.*)$", re.UNICODE)
 
 
 class ProtocolError(Exception):
@@ -228,7 +234,7 @@ class IdMap:
 
 
 # ----------------------------------------------------------------------------- snapshot
-def build_snapshot(lists: list[dict], ids: IdMap, now: float | None = None) -> dict:
+def build_snapshot(lists: list[dict], ids: IdMap, now: float | None = None, ui: dict | None = None) -> dict:
     """Snapshot for the web.
 
     `lists`: [{"entity", "name", "categories": [{"id","name"}], "items": [todo items], "map": {summary: cat}}]
@@ -240,7 +246,9 @@ def build_snapshot(lists: list[dict], ids: IdMap, now: float | None = None) -> d
     for lst in lists[:MAX_LISTS]:
         entity = lst["entity"]
         keep_lists.add(entity)
-        cats = [{"id": c["id"], "name": clean_text(c.get("name"), 40) or "?"}
+        cats = [{"id": c["id"], "name": clean_text(c.get("name"), 40) or "?",
+                 "k": c["kb"] if isinstance(c.get("kb"), str) and _KB.match(c["kb"]) else "",
+                 "co": c["color"] if c.get("color") in COLORS else ""}
                 for c in lst.get("categories", []) if _CAT_ID.match(str(c.get("id", "")))][:21]
         cat_ids = {c["id"] for c in cats}
         items = []
@@ -256,7 +264,11 @@ def build_snapshot(lists: list[dict], ids: IdMap, now: float | None = None) -> d
                           "c": cat if cat in cat_ids else "other", "d": it.get("status") == "completed"})
         out.append({"id": ids.list_id(entity), "name": list_label(lst.get("name", "")), "cats": cats, "items": items})
     ids.prune(keep_items, keep_lists)
-    return {"v": VERSION, "at": int(now if now is not None else time.time()), "lists": out}
+    ui = ui or {}
+    ui_out = {"cc": ui.get("category_colors") if ui.get("category_colors") in UI_CATEGORY_COLORS else "icon",
+              "hide": ui.get("hide_done_after") if ui.get("hide_done_after") in UI_HIDE
+              and not isinstance(ui.get("hide_done_after"), bool) else 5}
+    return {"v": VERSION, "at": int(now if now is not None else time.time()), "ui": ui_out, "lists": out}
 
 
 def snapshot_hash(snapshot: dict) -> str:

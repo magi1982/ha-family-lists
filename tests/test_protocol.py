@@ -58,7 +58,7 @@ def test_list_label_never_shows_email():
 
 
 def test_clean_text_removes_control_and_bidi():
-    assert P.clean_text("Mi‮Lch\x00\n  2x", 50) == "MiLch 2x"
+    assert P.clean_text("Mi\u202eLch\x00\n  2x", 50) == "MiLch 2x"
     assert len(P.clean_text("a" * 500, 200)) == 200
 
 
@@ -152,6 +152,8 @@ def test_snapshot_hides_internal_ids_and_email():
     lst = snap["lists"][0]
     assert lst["name"] == "Einkaufsliste" and P.is_id(lst["id"])
     assert [c["id"] for c in lst["cats"]] == ["dairy", "other"]
+    assert all(set(c) == {"id", "name", "k", "co"} for c in lst["cats"])
+    assert snap["ui"] == {"cc": "icon", "hide": 5}
     assert {i["t"]: (i["c"], i["d"]) for i in lst["items"]} == {"Milch": ("dairy", False), "Brot": ("other", True)}
 
 
@@ -190,3 +192,14 @@ def test_plan_actions_only_known_shared_and_different():
     assert P.plan_actions({milk}, set(), ids, current, set()) == []
     # item deleted meanwhile -> nothing
     assert P.plan_actions({milk}, set(), ids, {"todo.einkauf": {}}, {"todo.einkauf"}) == []
+
+
+def test_snapshot_ui_and_category_style_are_checked():
+    lists = [{"entity": "todo.e", "name": "E", "map": {}, "items": [],
+              "categories": [{"id": "dairy", "name": "Milch", "kb": "dairy", "color": "ice"},
+                             {"id": "c1", "name": "X", "kb": "<script>", "color": "red;x"}]}]
+    snap = P.build_snapshot(lists, P.IdMap(), ui={"category_colors": "card", "hide_done_after": -1})
+    assert snap["ui"] == {"cc": "card", "hide": -1}
+    assert snap["lists"][0]["cats"] == [{"id": "dairy", "name": "Milch", "k": "dairy", "co": "ice"},
+                                        {"id": "c1", "name": "X", "k": "", "co": ""}]
+    assert P.build_snapshot(lists, P.IdMap(), ui={"category_colors": "x", "hide_done_after": "5"})["ui"] == {"cc": "icon", "hide": 5}

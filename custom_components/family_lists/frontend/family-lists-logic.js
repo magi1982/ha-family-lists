@@ -25,6 +25,18 @@ export const TXT = {
     webState: 'Web-Sync', last: 'Zuletzt synchron: {x}', never: 'noch nie', code: 'Fehlercode: {x}',
     connT: 'Verbindung', connD: 'Adresse, Service-Token und Schlüssel stellst du in der Integration ein.', openInt: 'Öffnen',
     now: 'gerade eben', min: 'vor {n} Min.', h: 'vor {n} Std.', loadErr: 'Family Listen ist nicht geladen.',
+    design: 'Design', designStd: 'Standard der Einstellungen', reset: 'Zurücksetzen', style: 'Stil',
+    sLookT: 'Darstellung', sLookD: 'Design, Farben der Kategorien und wie lange Erledigtes sichtbar bleibt.',
+    themeDefT: 'Standard-Design', themeDefD: 'Gilt für alle, die oben rechts (Palette) nichts gewählt haben.',
+    planerMissing: 'Family Planer nicht gefunden – es gilt „Standard“.',
+    ccT: 'Kategorie-Farben', ccD: 'Icon = farbiger Icon-Kreis · Karte = auch der Hintergrund der Kategorie ist gefärbt.',
+    cc: { off: 'Aus', icon: 'Icon', card: 'Karte' },
+    hideT: 'Erledigte ausblenden nach', hideD: 'Antippen erledigt sofort; so lange bleibt der Eintrag noch sichtbar (nochmals tippen = rückgängig).',
+    hide: { 0: 'Sofort', 3: '3 s', 5: '5 s', 10: '10 s', '-1': 'Nie' },
+    storeT: 'Laden-Reihenfolge für Lebensmittel', storeD: 'Lebensmittel-Listen zeigen die Kategorien wie im Laden: frisch zuerst, Tiefkühl am Schluss.',
+    on: 'An', offW: 'Aus', storeBtn: 'Laden-Reihenfolge anwenden', before: 'Vorher', after: 'Nachher',
+    resetNames: 'Namen auf Standard zurücksetzen', apply: 'Anwenden', applied: 'Laden-Reihenfolge angewendet.',
+    iconColor: 'Icon & Farbe', autoColor: 'Automatisch', ticked: '„{i}“ erledigt', unticked: '„{i}“ wieder offen',
   },
   en: {
     title: 'Family Lists', settings: 'Settings', back: 'Back to the lists', add: 'What do you need?', addb: 'Add',
@@ -50,6 +62,18 @@ export const TXT = {
     webState: 'Web sync', last: 'Last sync: {x}', never: 'never', code: 'Error code: {x}',
     connT: 'Connection', connD: 'Set the address, service token and keys in the integration.', openInt: 'Open',
     now: 'just now', min: '{n} min ago', h: '{n} h ago', loadErr: 'Family Lists is not loaded.',
+    design: 'Design', designStd: 'Default of the settings', reset: 'Reset', style: 'Style',
+    sLookT: 'Appearance', sLookD: 'Design, category colours and how long done items stay visible.',
+    themeDefT: 'Default design', themeDefD: 'Used by everyone who has not picked a design top right (palette).',
+    planerMissing: 'Family Planer not found – “Standard” is used.',
+    ccT: 'Category colours', ccD: 'Icon = coloured icon circle · Card = the background of the category is coloured too.',
+    cc: { off: 'Off', icon: 'Icon', card: 'Card' },
+    hideT: 'Hide done items after', hideD: 'Tapping ticks off at once; the item stays visible this long (tap again = undo).',
+    hide: { 0: 'At once', 3: '3 s', 5: '5 s', 10: '10 s', '-1': 'Never' },
+    storeT: 'Store order for groceries', storeD: 'Grocery lists show the categories like in the shop: fresh first, frozen last.',
+    on: 'On', offW: 'Off', storeBtn: 'Apply store order', before: 'Before', after: 'After',
+    resetNames: 'Reset names to default', apply: 'Apply', applied: 'Store order applied.',
+    iconColor: 'Icon & colour', autoColor: 'Automatic', ticked: '“{i}” done', unticked: '“{i}” open again',
   },
 };
 
@@ -62,12 +86,21 @@ const ENTITY = /^todo\.[a-z0-9_]{1,200}$/;
 export const CARD_DEFAULTS = Object.freeze({
   list: '', start_list: '', show_tabs: true, show_sync_status: true, compact: false, show_add: true,
   show_tools: true, show_done: true, columns: 'auto', background: 'transparent', height: '100%',
+  theme: '', style: '', theme_picker: true, category_colors: '', hide_done_after: '', show_checkbox: false,
+  page_background: false,
 });
+const THEMES_OK = ['ha', 'light', 'dark', 'rainbow', 'space', 'planer'];
+const STYLES_OK = ['standard', 'transparent', 'glass'];
 export function cardConfig(raw) {
   const c = raw && typeof raw === 'object' ? raw : {};
   const out = { ...CARD_DEFAULTS };
   for (const k of ['list', 'start_list']) if (typeof c[k] === 'string' && ENTITY.test(c[k])) out[k] = c[k];
-  for (const k of ['show_tabs', 'show_sync_status', 'compact', 'show_add', 'show_tools', 'show_done']) if (typeof c[k] === 'boolean') out[k] = c[k];
+  for (const k of ['show_tabs', 'show_sync_status', 'compact', 'show_add', 'show_tools', 'show_done', 'theme_picker', 'show_checkbox', 'page_background']) if (typeof c[k] === 'boolean') out[k] = c[k];
+  if (THEMES_OK.includes(c.theme)) out.theme = c.theme;
+  if (STYLES_OK.includes(c.style)) out.style = c.style;
+  if (['off', 'icon', 'card'].includes(c.category_colors)) out.category_colors = c.category_colors;
+  if ([0, 3, 5, 10, -1].includes(c.hide_done_after)) out.hide_done_after = c.hide_done_after;
+  if (c.hide_done_after === 'never') out.hide_done_after = -1;
   if (['auto', '1', '2', '3', 1, 2, 3].includes(c.columns)) out.columns = String(c.columns);
   if (['transparent', 'card'].includes(c.background)) out.background = c.background;
   if (typeof c.height === 'string' && /^(auto|\d{1,4}(\.\d+)?(px|vh|%|dvh|svh))$/.test(c.height.trim())) out.height = c.height.trim();
@@ -85,15 +118,20 @@ export function pickList(lists, remembered, startList) {
   return lists.find((l) => l.id === remembered) || lists.find((l) => l.id === startList) || lists[0] || null;
 }
 
-/** Open items grouped like the panel: pending (not yet sorted) first, then categories in their order. */
-export function groupItems(list, items) {
-  const open = items.filter((i) => i.status === 'needs_action');
-  const done = items.filter((i) => i.status === 'completed');
+/**
+ * Items grouped like the panel: pending (not yet sorted) first, then categories in their order.
+ * `fading` = uids just ticked off that stay in place until their delay is over; keepDone = done items stay in place.
+ */
+export function groupItems(list, items, fading = new Set(), keepDone = false) {
+  const inPlace = (i) => i.status === 'needs_action' || (i.status === 'completed' && (keepDone || fading.has(i.uid)));
+  const open = items.filter(inPlace);
+  const done = items.filter((i) => !inPlace(i));
   const groups = new Map(list.categories.map((c) => [c.id, []]));
   const pending = [];
-  open.forEach((i) => { const cid = list.map[i.summary]; if (cid && groups.has(cid)) groups.get(cid).push(i); else pending.push(i); });
+  open.forEach((i) => { const cid = list.map[i.summary]; if (cid && groups.has(cid)) groups.get(cid).push(i); else if (i.status === 'needs_action') pending.push(i); else (groups.get('other') || pending).push(i); });
   const sections = list.categories.filter((c) => groups.get(c.id).length).map((c) => ({ id: c.id, name: c.name, icon: c.icon, items: groups.get(c.id) }));
-  return { pending, sections, open, done };
+  const openCount = open.filter((i) => i.status === 'needs_action').length;
+  return { pending, sections, open, done, openCount };
 }
 
 export function ago(iso, T, now = Date.now()) {

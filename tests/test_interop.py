@@ -17,7 +17,7 @@ NODE = shutil.which("node")
 
 
 def _run(*args):
-    out = subprocess.run([NODE, str(ROOT / "tests/interop.mjs"), *map(str, args)],  # noqa: S603  # nosec B603
+    out = subprocess.run([NODE, str(ROOT / "tests/interop.mjs"), *map(str, args)],  # nosec B603
                          capture_output=True, text=True, check=True, timeout=30)
     return json.loads(out.stdout)
 

@@ -33,7 +33,7 @@ def test_optimize_creates_categories_and_other():
     res = L.optimize(lst, ["Milch", "Äpfel", "Brot", "Geschenk für Oma"], "de", TODAY)
     names = [c["name"] for c in lst["categories"]]
     assert names[-1] == "Sonstiges"
-    assert {"Milchprodukte & Eier", "Obst & Gemüse", "Brot & Backwaren"} <= set(names)
+    assert {"Käse, Milch & Eier", "Früchte & Gemüse", "Brot & Backwaren"} <= set(names)
     assert res.unresolved == ["Geschenk für Oma"]
     m = L.item_map(lst, ["Milch", "Geschenk für Oma"])
     assert m["Milch"] == "dairy" and m["Geschenk für Oma"] == L.OTHER
@@ -67,7 +67,7 @@ def test_stale_category_makes_room():
 
 def test_ai_suggestions_and_learning():
     lst = L.new_list("Hornbach", "todo.h", 8)
-    ai = {"Geschenk für Oma": "Geschenke", "Milch": "Milchprodukte & Eier"}
+    ai = {"Geschenk für Oma": "Geschenke", "Milch": "Käse, Milch & Eier"}
     L.optimize(lst, ["Geschenk für Oma", "Milch"], "de", TODAY, ai)
     m = L.item_map(lst, ["Geschenk für Oma", "Milch"])
     cat = next(c for c in lst["categories"] if c["id"] == m["Geschenk für Oma"])
@@ -85,7 +85,7 @@ def test_english_names():
     lst = L.new_list("Groceries", "todo.g", 10)
     L.optimize(lst, ["milk", "gift"], "en", TODAY)
     names = [c["name"] for c in lst["categories"]]
-    assert "Dairy & eggs" in names and names[-1] == "Other"
+    assert "Cheese, milk & eggs" in names and names[-1] == "Other"
 
 
 def test_keyword_pass_then_background_ai_pass():

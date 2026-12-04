@@ -13,6 +13,37 @@ DEFAULT_MODE = "web"
 OFF_PLATFORMS = frozenset({"family_planer"})
 FIRST_WORDS = ("einkauf", "shopping", "grocer", "migros", "coop", "lidl", "aldi")
 MAX_CHOICES = (5, 10, 15, 20)
+THEMES = ("ha", "light", "dark", "rainbow", "space")
+THEME_DEFAULTS = (*THEMES, "planer")  # planer = same design as the Family Planer
+STYLES = ("standard", "transparent", "glass")
+CAT_COLORS = ("off", "icon", "card")
+HIDE_AFTER = (0, 3, 5, 10, -1)  # seconds; -1 = never (done items stay in place, struck through)
+DISPLAY_DEFAULTS = {"store_order": True, "theme": "ha", "style": "standard", "category_colors": "icon",
+                    "hide_done_after": 5}
+
+
+def display(settings: dict) -> dict:
+    """Display settings with defaults; every value checked against its fixed list."""
+    s = settings or {}
+    return {
+        "store_order": s.get("store_order") if isinstance(s.get("store_order"), bool) else True,
+        "theme": s.get("theme") if s.get("theme") in THEME_DEFAULTS else "ha",
+        "style": s.get("style") if s.get("style") in STYLES else "standard",
+        "category_colors": s.get("category_colors") if s.get("category_colors") in CAT_COLORS else "icon",
+        "hide_done_after": s.get("hide_done_after") if s.get("hide_done_after") in HIDE_AFTER
+        and not isinstance(s.get("hide_done_after"), bool) else 5,
+    }
+
+
+def user_prefs(data: Any) -> dict:
+    """Design choice of one Home Assistant user (theme/style); unknown values are dropped."""
+    d = data if isinstance(data, dict) else {}
+    out = {}
+    if d.get("theme") in THEME_DEFAULTS:
+        out["theme"] = d["theme"]
+    if d.get("style") in STYLES:
+        out["style"] = d["style"]
+    return out
 
 
 def default_mode(platform: str | None, legacy_excluded: bool = False) -> str:
@@ -57,4 +88,4 @@ def clean(data: Any, known: set[str]) -> dict:
         maxc = 10
     if maxc not in MAX_CHOICES:
         maxc = min(MAX_CHOICES, key=lambda c: abs(c - maxc))
-    return {"modes": modes, "order": order[:500], "max_categories": maxc}
+    return {"modes": modes, "order": order[:500], "max_categories": maxc, **display(data)}

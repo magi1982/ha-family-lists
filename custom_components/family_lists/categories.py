@@ -20,7 +20,11 @@ PRUNE_AFTER_DAYS = 30
 
 # key, German name, English name, icon, keywords (lower case, German + English; compounds match by suffix)
 KB: list[tuple[str, str, str, str, tuple[str, ...]]] = [
-    ("produce", "Obst & Gemüse", "Fruit & vegetables", "mdi:food-apple", (
+    ("flowers", "Blumen & Pflanzen", "Flowers & plants", "mdi:flower-tulip", (
+        "blumen", "blume", "strauss", "blumenstrauss", "tulpe", "tulpen", "rose", "rosen", "orchidee", "pflanze",
+        "topfpflanze", "zimmerpflanze", "kräutertopf", "sonnenblume", "flowers", "flower", "bouquet", "tulips", "roses",
+        "plant")),
+    ("produce", "Früchte & Gemüse", "Fruit & vegetables", "mdi:fruit-watermelon", (
         "apfel", "äpfel", "birne", "banane", "orange", "mandarine", "zitrone", "limette", "traube", "beere", "erdbeere",
         "himbeere", "heidelbeere", "kiwi", "mango", "ananas", "melone", "pfirsich", "nektarine", "aprikose", "pflaume",
         "kirsche", "avocado", "tomate", "gurke", "salat", "rucola", "spinat", "karotte", "rüebli", "möhre", "kartoffel",
@@ -29,36 +33,45 @@ KB: list[tuple[str, str, str, str, tuple[str, ...]]] = [
         "ingwer", "petersilie", "basilikum", "schnittlauch", "koriander", "frühlingszwiebel", "süsskartoffel", "randen",
         "apple", "pear", "banana", "lemon", "lime", "grape", "berry", "berries", "tomato", "cucumber", "lettuce",
         "spinach", "carrot", "potato", "onion", "garlic", "pepper", "mushroom", "herbs", "vegetable", "fruit", "gemüse",
-        "obst")),
+        "obst", "früchte")),
     ("bakery", "Brot & Backwaren", "Bread & bakery", "mdi:baguette", (
         "brot", "zopf", "brötchen", "weggli", "gipfeli", "croissant", "toast", "baguette", "bagel", "semmel",
         "laugen", "knäcke", "wraps", "tortilla", "kuchen", "bread", "bun", "rolls")),
-    ("dairy", "Milchprodukte & Eier", "Dairy & eggs", "mdi:cheese", (
-        "milch", "joghurt", "jogurt", "quark", "rahm", "sahne", "butter", "käse", "mozzarella", "parmesan", "feta",
-        "mascarpone", "ricotta", "frischkäse", "hüttenkäse", "eier", "ei", "skyr", "kefir", "milk", "yogurt", "yoghurt",
-        "cream", "cheese", "eggs", "egg")),
-    ("meat", "Fleisch & Fisch", "Meat & fish", "mdi:food-steak", (
+    ("meat", "Fleisch, Fisch & Wurst", "Meat, fish & cold cuts", "mdi:food-steak", (
         "fleisch", "hack", "poulet", "hähnchen", "huhn", "rind", "schwein", "kalb", "lamm", "wurst", "würstchen",
-        "cervelat", "schinken", "speck", "salami", "aufschnitt", "steak", "schnitzel", "lachs", "thon", "fisch",
-        "crevetten", "garnelen", "meat", "chicken", "beef", "pork", "ham", "bacon", "sausage", "salmon", "fish",
-        "shrimp", "tuna")),
-    ("frozen", "Tiefkühl", "Frozen", "mdi:snowflake", (
-        "tiefkühl", "tk", "glace", "eis", "pommes", "frites", "fischstäbchen", "frozen", "ice cream")),
-    ("pantry", "Vorrat & Konserven", "Pantry", "mdi:pasta", (
-        "nudeln", "pasta", "spaghetti", "penne", "reis", "risotto", "couscous", "bulgur", "linsen", "bohnen",
-        "kichererbsen", "mehl", "zucker", "hefe", "backpulver", "haferflocken", "müesli", "müsli", "cornflakes",
-        "konserve", "dose", "pelati", "tomatenmark", "passata", "bouillon", "brühe", "suppe", "öl", "olivenöl",
-        "essig", "honig", "konfi", "konfitüre", "marmelade", "nutella", "erdnussbutter", "nüsse", "mandeln",
-        "rice", "flour", "sugar", "oats", "cereal", "beans", "lentils", "canned", "oil", "vinegar", "honey", "jam")),
-    ("spices", "Gewürze & Saucen", "Spices & sauces", "mdi:shaker-outline", (
-        "salz", "pfeffer", "gewürz", "curry", "zimt", "paprikapulver", "oregano", "senf", "ketchup", "mayonnaise",
-        "mayo", "sauce", "sosse", "sojasauce", "aromat", "maggi", "salt", "spice", "mustard", "dressing")),
+        "cervelat", "wienerli", "landjäger", "bündnerfleisch", "fleischkäse", "schinken", "speck", "salami",
+        "aufschnitt", "steak", "schnitzel", "lachs", "thon", "fisch", "crevetten", "garnelen", "meat", "chicken", "beef",
+        "pork", "ham", "bacon", "sausage", "salmon", "fish", "shrimp", "tuna")),
+    ("dairy", "Käse, Milch & Eier", "Cheese, milk & eggs", "mdi:cheese", (
+        "milch", "joghurt", "jogurt", "quark", "rahm", "sahne", "butter", "käse", "mozzarella", "parmesan", "feta",
+        "mascarpone", "ricotta", "frischkäse", "hüttenkäse", "sbrinz", "gruyère", "greyerzer", "emmentaler",
+        "appenzeller", "raclette", "fondue", "eier", "ei", "skyr", "kefir", "milk", "yogurt", "yoghurt", "cream",
+        "cheese", "eggs", "egg")),
+    ("chilled", "Frisch & Fertig", "Fresh & ready", "mdi:fridge-outline", (
+        "fertigsalat", "sandwich", "tofu", "hummus", "dip", "frischteigwaren", "ravioli", "tortellini", "gnocchi",
+        "pizzateig", "blätterteig", "kuchenteig", "teig", "fertiggericht", "fertigpizza", "sushi", "ready meal",
+        "dough")),
+    ("pasta", "Teigwaren, Reis & Backen", "Pasta, rice & baking", "mdi:pasta", (
+        "nudeln", "pasta", "spaghetti", "penne", "hörnli", "fusilli", "lasagne", "reis", "risotto", "couscous",
+        "bulgur", "quinoa", "polenta", "mehl", "zucker", "hefe", "backpulver", "vanillezucker", "kakaopulver",
+        "puderzucker", "rice", "flour", "sugar", "yeast", "baking powder", "noodles")),
+    ("pantry", "Konserven, Saucen & Gewürze", "Tins, sauces & spices", "mdi:shaker-outline", (
+        "linsen", "bohnen", "kichererbsen", "konserve", "dose", "pelati", "tomatenmark", "passata", "bouillon",
+        "brühe", "suppe", "öl", "olivenöl", "essig", "salz", "pfeffer", "gewürz", "curry", "zimt", "paprikapulver",
+        "oregano", "senf", "ketchup", "mayonnaise", "mayo", "sauce", "sosse", "sojasauce", "aromat", "maggi",
+        "beans", "lentils", "canned", "oil", "vinegar", "salt", "spice", "mustard", "dressing", "soup")),
+    ("breakfast", "Frühstück", "Breakfast", "mdi:coffee", (
+        "haferflocken", "müesli", "müsli", "cornflakes", "flocken", "granola", "konfi", "konfitüre", "marmelade",
+        "honig", "nutella", "erdnussbutter", "ovomaltine", "kaffee", "kapseln", "tee", "kakao", "cereal", "oats",
+        "jam", "honey", "coffee", "tea", "cocoa")),
     ("sweets", "Süsses & Snacks", "Sweets & snacks", "mdi:candy", (
         "schokolade", "schoggi", "guetzli", "kekse", "chips", "snack", "bonbon", "gummibärchen", "riegel", "popcorn",
-        "salzstangen", "nüssli", "chocolate", "cookies", "candy", "crisps", "biscuits")),
+        "salzstangen", "nüssli", "nüsse", "mandeln", "chocolate", "cookies", "candy", "crisps", "biscuits", "nuts")),
     ("drinks", "Getränke", "Drinks", "mdi:bottle-soda-classic-outline", (
-        "wasser", "mineral", "saft", "sirup", "cola", "limonade", "eistee", "tee", "kaffee", "kapseln", "bier", "wein",
-        "prosecco", "smoothie", "water", "juice", "soda", "coffee", "tea", "beer", "wine")),
+        "wasser", "mineral", "saft", "sirup", "cola", "limonade", "eistee", "bier", "wein", "prosecco", "smoothie",
+        "water", "juice", "soda", "beer", "wine")),
+    ("frozen", "Tiefkühl", "Frozen", "mdi:snowflake", (
+        "tiefkühl", "tk", "glace", "eis", "pommes", "frites", "fischstäbchen", "frozen", "ice cream")),
     ("drugstore", "Drogerie & Hygiene", "Toiletries", "mdi:lotion-outline", (
         "zahnpasta", "zahnbürste", "shampoo", "duschgel", "seife", "deo", "creme", "lotion", "sonnencreme",
         "rasierer", "binden", "tampons", "wattestäbchen", "watte", "taschentücher", "toilettenpapier", "wc-papier",
@@ -80,9 +93,9 @@ KB: list[tuple[str, str, str, str, tuple[str, ...]]] = [
         "silikon", "leim", "kleber", "screw", "nail", "anchor", "glue")),
     ("paint", "Farbe & Lack", "Paint", "mdi:format-paint", (
         "farbe", "lack", "grundierung", "pinsel", "roller", "abdeckband", "abdeckfolie", "spachtel", "paint", "brush")),
-    ("garden", "Garten", "Garden", "mdi:flower", (
-        "erde", "dünger", "samen", "pflanze", "blumen", "topf", "rasen", "gartenschlauch", "kompost", "rindenmulch",
-        "soil", "fertilizer", "seeds", "plant", "pot")),
+    ("garden", "Garten", "Garden", "mdi:shovel", (
+        "erde", "blumenerde", "dünger", "samen", "topf", "rasen", "gartenschlauch", "kompost", "rindenmulch", "soil", "fertilizer",
+        "seeds", "pot")),
     ("electric", "Elektro & Licht", "Electrical & lighting", "mdi:lightbulb-outline", (
         "lampe", "leuchtmittel", "glühbirne", "led", "kabel", "stecker", "verlängerung", "steckdose", "schalter",
         "lamp", "bulb", "cable", "plug", "socket")),
@@ -186,7 +199,7 @@ def categorize(lst: dict, name: str) -> str | None:
     key = kb_lookup(text)
     if key:
         for cat in lst["categories"]:
-            if cat.get("kb") == key:
+            if cat.get("kb") == key or key in (cat.get("kb_keys") or ()):
                 return cat["id"]
     return None
 
@@ -278,7 +291,8 @@ def optimize(lst: dict, items: list[str], lang: str, today: str, ai: dict[str, s
         else:
             key = kb_lookup(text)
             if key:
-                target = next((c["id"] for c in lst["categories"] if c.get("kb") == key), None)
+                target = next((c["id"] for c in lst["categories"]
+                               if c.get("kb") == key or key in (c.get("kb_keys") or ())), None)
                 if target is None and (room() or prune_one()):
                     target = add_category(kb_name(key, lang), key, KB_BY_KEY[key][3])
         if target:

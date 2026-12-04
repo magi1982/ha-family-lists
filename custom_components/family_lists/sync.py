@@ -19,7 +19,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from . import protocol
+from . import listsettings, protocol
 from .const import (
     CONF_CF_CLIENT_ID,
     CONF_CF_CLIENT_SECRET,
@@ -169,7 +169,8 @@ class WebSync:
         self._notify()
 
     async def _round(self) -> int:
-        snapshot = protocol.build_snapshot(await self.manager.async_web_lists(), self.manager.ids)
+        snapshot = protocol.build_snapshot(await self.manager.async_web_lists(), self.manager.ids,
+                                           ui=listsettings.display(self.manager.settings))
         digest = protocol.snapshot_hash(snapshot)
         self.manager.schedule_save()  # new ids must survive a restart
         if digest != self._last_hash or time.time() - self._last_upload > FULL_UPLOAD_EVERY:

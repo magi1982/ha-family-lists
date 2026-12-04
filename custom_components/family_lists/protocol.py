@@ -215,11 +215,12 @@ def device_name(value: object) -> str:
     return name or "Gerät"
 
 
-def build_auth(idle: int, pair: dict | None = None, remove: list[str] | str | None = None) -> dict:
+def build_auth(idle: int, pair: dict | None = None, remove: list[str] | str | None = None,
+               decoy: bool = True) -> dict:
     if idle not in IDLE_CHOICES:
         raise ValueError("idle")
     rem: list[str] | str = "all" if remove == "all" else [i for i in (remove or []) if is_id(i)][:100]
-    return {"v": VERSION, "idle": idle, "pair": pair, "remove": rem}
+    return {"v": VERSION, "idle": idle, "pair": pair, "remove": rem, "decoy": bool(decoy)}
 
 
 def parse_devices(body: bytes) -> list[dict]:

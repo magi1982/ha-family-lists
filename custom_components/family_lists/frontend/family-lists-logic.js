@@ -38,6 +38,8 @@ export const TXT = {
     resetNames: 'Namen auf Standard zurücksetzen', apply: 'Anwenden', applied: 'Laden-Reihenfolge angewendet.',
     iconColor: 'Icon & Farbe', autoColor: 'Automatisch', ticked: '„{i}“ erledigt', unticked: '„{i}“ wieder offen',
     pairBtn: 'Handy koppeln', pairT: 'Handy koppeln', pairD: 'Scanne den QR-Code mit der Kamera des Handys. Der Code gilt einmal und 10 Minuten.',
+    decoyT: 'Fremden zeigen', decoyD: 'Wer die Webseite ohne gekoppeltes Gerät öffnet, sieht eine Tarnseite („leerer Kühlschrank“). Kühlschrank 5× antippen öffnet die Code-Eingabe (z. B. für die iPhone-App).',
+    decoyOn: 'Tarnseite', decoyOff: 'Code-Eingabe',
     rename: 'Text ändern', renameT: 'Eintrag bearbeiten', renameD: 'Text korrigieren, z. B. wenn Alexa etwas falsch verstanden hat.',
     pairNameD: 'Wie soll das Gerät heissen? So erkennst du es später unter „Gekoppelte Geräte“.', pairMake: 'Code erstellen',
     clearing: 'Lösche {n} erledigte …', cleared: '{n} erledigte gelöscht.', clearPart: '{n} gelöscht, {m} konnten nicht gelöscht werden.',
@@ -86,6 +88,8 @@ export const TXT = {
     resetNames: 'Reset names to default', apply: 'Apply', applied: 'Store order applied.',
     iconColor: 'Icon & colour', autoColor: 'Automatic', ticked: '“{i}” done', unticked: '“{i}” open again',
     pairBtn: 'Pair phone', pairT: 'Pair a phone', pairD: 'Scan the QR code with the phone camera. The code works once and for 10 minutes.',
+    decoyT: 'Show visitors', decoyD: 'Who opens the page without a paired device sees a decoy page (“empty fridge”). Tapping the fridge 5× opens the code field (e.g. for the iPhone app).',
+    decoyOn: 'Decoy page', decoyOff: 'Code field',
     rename: 'Edit text', renameT: 'Edit item', renameD: 'Fix the text, e.g. when a voice assistant got it wrong.',
     pairNameD: 'What should the device be called? That is how you find it later under “Paired devices”.', pairMake: 'Create code',
     clearing: 'Removing {n} done items …', cleared: '{n} done items removed.', clearPart: '{n} removed, {m} could not be removed.',
@@ -112,6 +116,7 @@ export const CARD_DEFAULTS = Object.freeze({
   page_background: false, item_button: 'edit', show_source: true,
 });
 const THEMES_OK = ['ha', 'light', 'dark', 'rainbow', 'space', 'planer'];
+const COLS_OK = ['auto', '1', '2', '3', '4'];
 const STYLES_OK = ['standard', 'transparent', 'glass'];
 export function cardConfig(raw) {
   const c = raw && typeof raw === 'object' ? raw : {};
@@ -123,7 +128,7 @@ export function cardConfig(raw) {
   if (['off', 'icon', 'card'].includes(c.category_colors)) out.category_colors = c.category_colors;
   if ([0, 3, 5, 10, -1].includes(c.hide_done_after)) out.hide_done_after = c.hide_done_after;
   if (c.hide_done_after === 'never') out.hide_done_after = -1;
-  if (['auto', '1', '2', '3', 1, 2, 3].includes(c.columns)) out.columns = String(c.columns);
+  if (COLS_OK.includes(String(c.columns))) out.columns = String(c.columns);
   if (['edit', 'move', 'both', 'none'].includes(c.item_button)) out.item_button = c.item_button;
   if (['transparent', 'card'].includes(c.background)) out.background = c.background;
   if (typeof c.height === 'string' && /^(auto|\d{1,4}(\.\d+)?(px|vh|%|dvh|svh))$/.test(c.height.trim())) out.height = c.height.trim();
@@ -161,6 +166,32 @@ export function groupItems(list, items, fading = new Set(), keepDone = false, po
   const sections = list.categories.filter((c) => groups.get(c.id).length).map((c) => ({ id: c.id, name: c.name, icon: c.icon, items: groups.get(c.id) }));
   const openCount = open.filter((i) => i.status === 'needs_action').length;
   return { pending, sections, open, done, openCount };
+}
+
+/** Number of category columns for the available width (px); a fixed card option wins. */
+export function columnCount(width, setting = 'auto') {
+  if (['1', '2', '3', '4'].includes(String(setting))) return Number(setting);
+  const w = Number(width) || 0;
+  if (w < 560) return 1;
+  if (w < 900) return 2;
+  if (w < 1300) return 3;
+  return 4;
+}
+
+/**
+ * Masonry: every card goes into the column that is shortest so far (ties: leftmost). Keeps the reading order
+ * left to right / top to bottom, so the store order stays intact, and leaves no gaps under short cards.
+ * heights: estimated card heights; returns an array of n arrays of card indexes.
+ */
+export function masonry(heights, n) {
+  const cols = Array.from({ length: Math.max(1, n) }, () => []);
+  const h = cols.map(() => 0);
+  heights.forEach((ht, i) => {
+    let c = 0;
+    for (let k = 1; k < cols.length; k += 1) if (h[k] < h[c] - 0.5) c = k;
+    cols[c].push(i); h[c] += ht;
+  });
+  return cols;
 }
 
 export function ago(iso, T, now = Date.now()) {

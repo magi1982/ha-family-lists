@@ -243,13 +243,16 @@ export class MemoryStore {
 
 /** PUT /api/sync/auth from Home Assistant: {v, idle, pair: null | {h, exp, name}, remove: [ids] | 'all'}. */
 export function validateAuth(data, now) {
-  if (!exactKeys(data, ['v', 'idle', 'pair', 'remove']) || data.v !== 1 || !IDLE_CHOICES.includes(data.idle)) throw new Error('schema');
+  // 0.4.0 sent no "decoy"; 0.4.2 sends it
+  const withDecoy = exactKeys(data, ['v', 'idle', 'pair', 'remove', 'decoy']);
+  if ((!withDecoy && !exactKeys(data, ['v', 'idle', 'pair', 'remove'])) || data.v !== 1 || !IDLE_CHOICES.includes(data.idle)) throw new Error('schema');
+  if (withDecoy && typeof data.decoy !== 'boolean') throw new Error('schema');
   const p = data.pair;
   if (p !== null && (!exactKeys(p, ['h', 'exp', 'name']) || !/^[0-9a-f]{64}$/.test(p.h) || !Number.isInteger(p.exp)
     || p.exp <= now || p.exp > now + PAIR_TTL || typeof p.name !== 'string' || !DEVICE_NAME.test(p.name))) throw new Error('schema');
   const r = data.remove;
   if (r !== 'all' && (!Array.isArray(r) || r.length > 100 || !r.every((id) => typeof id === 'string' && UUID.test(id)))) throw new Error('schema');
-  return { idle: data.idle, pair: p && { h: p.h, exp: p.exp, name: p.name }, remove: r };
+  return { idle: data.idle, pair: p && { h: p.h, exp: p.exp, name: p.name }, remove: r, decoy: withDecoy ? data.decoy : null };
 }
 
 export function validatePair(data) {

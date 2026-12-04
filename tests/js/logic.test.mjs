@@ -84,3 +84,19 @@ test('card option show_source', () => {
   assert.equal(cardConfig({ show_source: false }).show_source, false);
   assert.equal(cardConfig({ show_source: 'x' }).show_source, true);
 });
+
+test('masonry: shortest column first, no gaps, order kept', async () => {
+  const { masonry, columnCount } = await import('../../custom_components/family_lists/frontend/family-lists-logic.js');
+  // screenshot case: 1 | 1 | 4 / 2 | 4 | 1 / 2 | 1 | 7 items
+  const h = [1, 1, 4, 2, 4, 1, 2, 1, 7].map((k) => 72 + k * 54);
+  const cols = masonry(h, 3);
+  assert.deepEqual(cols.flat().sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(cols.map((c) => c[0]), [0, 1, 2], 'first row in order');
+  const heights = cols.map((c) => c.reduce((s, i) => s + h[i], 0));
+  assert.ok(Math.max(...heights) - Math.min(...heights) <= 72 + 7 * 54, 'columns roughly balanced');
+  assert.deepEqual(masonry([10, 10], 1), [[0, 1]]);
+  assert.equal(columnCount(390), 1); assert.equal(columnCount(800), 2); assert.equal(columnCount(1024), 3); assert.equal(columnCount(1600), 4);
+  assert.equal(columnCount(1600, '2'), 2);
+  assert.equal(cardConfig({ columns: 4 }).columns, '4');
+  assert.equal(cardConfig({ columns: '9' }).columns, 'auto');
+});

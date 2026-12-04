@@ -5,7 +5,7 @@
 // The version query of this file (…/family-lists-view.js?v=0.3.0) is passed on, so an update never mixes old and new files.
 const V = (/^\?v=\d{1,3}\.\d{1,3}\.\d{1,3}$/.exec(new URL(import.meta.url).search) || [''])[0]; // only ?v=x.y.z, nothing else
 // eslint-disable-next-line no-unsanitized/method -- fixed relative path + validated version query (V)
-const { ICON, MAXC, TXT, ago, cardConfig, fmt, groupItems, moveList, pickList, visibleLists } = await import(`./family-lists-logic.js${V}`);
+const { ICON, MAXC, TXT, ago, cardConfig, columnCount, fmt, groupItems, masonry, moveList, pickList, visibleLists } = await import(`./family-lists-logic.js${V}`);
 // eslint-disable-next-line no-unsanitized/method -- fixed relative path + validated version query (V)
 const ST = await import(`./family-lists-style.js${V}`);
 
@@ -213,6 +213,9 @@ img.src{width:20px;height:20px;object-fit:contain;display:block;flex:none}
 .ch img.src{width:18px;height:18px}
 .ci.srcb,.lic.srcb{background:var(--fl-bg2,#f2f2f2)}
 .ci.srcb img.src{width:26px;height:26px}
+.mas{display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));gap:var(--gap);align-items:start}
+.mcol{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
+.mcol .card{margin:0}
 `;
 
 class FamilyListsView extends HTMLElement {
@@ -246,8 +249,18 @@ class FamilyListsView extends HTMLElement {
     if (first) this._connect(); else if (darkChanged) this._render();
   }
   set narrow(n) { this._narrow = n; if (this._menu) this._menu.narrow = n; }
-  connectedCallback() { if (this._hass && !this._snapSub) this._connect(); }
-  disconnectedCallback() { this._unsubSnap(); this._unsubItems(); this._fading.forEach((f) => clearTimeout(f.t)); this._fading.clear(); }
+  connectedCallback() {
+    if (this._hass && !this._snapSub) this._connect();
+    if (!this._ro && typeof ResizeObserver !== 'undefined') {
+      this._ro = new ResizeObserver((entries) => {
+        const w = entries[0] ? entries[0].contentRect.width : 0;
+        const before = columnCount(this._width); this._width = w;
+        if (columnCount(w) !== before && this._snap) this._render(); // re-layout only when the column count changes
+      });
+      this._ro.observe(this);
+    }
+  }
+  disconnectedCallback() { if (this._ro) { this._ro.disconnect(); this._ro = null; } this._unsubSnap(); this._unsubItems(); this._fading.forEach((f) => clearTimeout(f.t)); this._fading.clear(); }
 
   get T() { return TXT[(this._snap && this._snap.lang) === 'en' ? 'en' : 'de']; }
   get lang() { return (this._snap && this._snap.lang) === 'en' ? 'en' : 'de'; }
@@ -393,7 +406,7 @@ class FamilyListsView extends HTMLElement {
     this._pendingSet = next; this._render();
     const modes = {}; next.lists.forEach((r) => { modes[r.id] = r.mode; });
     const extra = {};
-    ['store_order', 'theme', 'style', 'category_colors', 'hide_done_after'].forEach((k) => { if (next[k] !== undefined) extra[k] = next[k]; });
+    ['store_order', 'theme', 'style', 'category_colors', 'hide_done_after', 'device_idle', 'web_decoy'].forEach((k) => { if (next[k] !== undefined) extra[k] = next[k]; });
     this._ws('family_lists/settings', { modes, order: next.lists.map((r) => r.id), max_categories: next.max_categories, ...extra })
       .catch((e) => { this._pendingSet = null; this._fail(e); });
   }
@@ -514,6 +527,7 @@ class FamilyListsView extends HTMLElement {
       h('div', { class: 'lend' }, h('button', { class: 'b', 'aria-label': `${T.devRemove}: ${d.name}`, onclick: () => this._loadDevices([d.id]) }, icon('mdi:link-off'), T.devRemove))));
     return h('div', { class: 'card' }, head('mdi:cellphone-link', T.devT, T.devD),
       h('div', { class: 'lgroup' },
+        lrow('mdi:fridge-outline', T.decoyT, T.decoyD, this._seg(T.decoyT, [[true, T.decoyOn], [false, T.decoyOff]], s.web_decoy !== false, (v) => this._saveSettings({ ...s, web_decoy: v }), 'n2')),
         lrow('mdi:timer-lock-outline', T.idleT, T.idleD, this._seg(T.idleT, [0, 7, 30, 90, 180, 365].map((x) => [x, T.idle[x]]), s.device_idle ?? 90, (v) => this._saveSettings({ ...s, device_idle: v }), 'n4')),
         D.busy && !D.list ? h('div', { class: 'ld' }) : null,
         D.error ? h('p', { class: 'note' }, T.pairErr) : null,
@@ -608,8 +622,13 @@ class FamilyListsView extends HTMLElement {
     const cards = [];
     if (g.pending.length) cards.push(sec(null, T.sorting, g.pending, true));
     g.sections.forEach((s) => cards.push(sec(l.categories.find((c) => c.id === s.id), s.name, s.items, false)));
-    const cols = card && cfg.columns !== 'auto' ? ` c${cfg.columns}` : '';
-    out.push(cards.length ? h('div', { class: `grid${cols}` }, cards) : this._empty('mdi:check-all', showAdd ? T.emptyAdd : T.empty));
+    // masonry: cards stack per column without gaps; the number of columns follows the available width
+    const n = columnCount(this._width, card ? cfg.columns : 'auto');
+    const rowH = card ? (cfg.compact ? 48 : 60) : 54;
+    const heights = [...(g.pending.length ? [g.pending.length] : []), ...g.sections.map((x) => x.items.length)].map((k) => 72 + k * rowH);
+    const layout = masonry(heights, Math.min(n, cards.length || 1));
+    out.push(cards.length ? h('div', { class: 'mas', style: { '--n': String(layout.length) } }, layout.map((col) => h('div', { class: 'mcol' }, col.map((i) => cards[i]))))
+      : this._empty('mdi:check-all', showAdd ? T.emptyAdd : T.empty));
     if (g.done.length && (!card || cfg.show_done)) {
       out.push(h('div', { class: 'card', style: { 'margin-top': 'var(--gap)' } },
         h('div', { class: 'dhead' },

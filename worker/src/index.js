@@ -128,6 +128,7 @@ async function handleSync(request, url, cfg, store) {
     let auth;
     try { auth = validateAuth(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)), now); } catch (e) { return fail(400, 'schema'); }
     await store.setConf('idle', auth.idle);
+    if (auth.decoy !== null) await store.setConf('decoy', auth.decoy ? '1' : '0');
     await store.removeDevices(auth.remove);
     if (auth.pair) await store.setPairing(auth.pair);
     answer = { v: 1, devices: await store.listDevices() };
@@ -227,7 +228,8 @@ export async function handle(request, env, { store = new D1Store(env.DB), fetche
       if (request.method === 'POST' && url.pathname === '/api/pair') return await handlePair(request, url, cfg, store);
       if (!url.pathname.startsWith('/api/')) return fail(404, 'not_found');
       const dev = await deviceOf(request, store, Math.floor(Date.now() / 1000));
-      if (!dev) return fail(401, 'pair');
+      // without a paired device: no data – only whether to show the decoy page (setting in Home Assistant)
+      if (!dev) return json({ error: 'pair', decoy: (await store.getConf('decoy')) !== '0' }, 401);
       return await handleUser(request, url, dev, store);
     } catch (e) {
       return fail(500, 'error');

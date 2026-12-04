@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.2
+- **Categories without gaps (masonry):** every category card moves up into the shortest column, so short cards no
+  longer leave empty space next to long ones. The store order stays (left to right). The number of columns follows the
+  available width – phone 1, tablet 2–3, wide 4 – and changes when a tablet is turned. Card option `columns` now also
+  accepts `4`.
+- **Decoy page for visitors:** who opens the web page without a paired device sees a harmless page
+  (“Nothing to see here – just an empty fridge.”) without any hint of lists or Home Assistant. The QR link pairs as
+  before; tapping the fridge 5× opens the code field (needed for the iPhone Home Screen app). Setting in the panel
+  under ⚙ → *Paired devices* → *Show visitors*: decoy page or code field. This hides the purpose of the page; the
+  protection itself stays the pairing code and the device key.
+- Fix: *Sign out when unused* was not saved from the settings page.
+
 ## 0.4.1
 - **List source:** tabs, list header and settings show the official logo of the integration the list comes from
   (e.g. Alexa, CalDAV, Google Tasks) with its name, instead of the repeated list icon. Card option `show_source`.

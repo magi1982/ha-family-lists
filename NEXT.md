@@ -266,7 +266,7 @@ ohne Zero Trust und Service-Token.
 - Karten-Option `show_source` (Standard an).
 - Tests: Zuordnung platform → Name/Icon-URL, unbekannte Integration, keine URL aus Fremddaten.
 
-## #10 Kategorien ohne Lücken – Masonry-Layout, responsive (Wunsch 04.12., fürs nächste Update, wartet auf „mach es“)
+## #10 Kategorien ohne Lücken – Masonry-Layout, responsive (Wunsch 04.12.; „mach es“ 04.12.; ✅ 0.4.2)
 Problem: Die Kategorie-Karten liegen in einem Raster mit festen Zeilen; eine hohe Karte (z. B. „Käse, Milch & Eier“)
 macht die ganze Zeile hoch → grosse leere Flächen neben kurzen Karten (Screenshot 04.12., Tablet, 3 Spalten).
 - **Masonry:** Karten stapeln sich pro Spalte direkt untereinander, ohne Leerraum. Umsetzung mit JS-Verteilung auf N Spalten:
@@ -281,7 +281,7 @@ macht die ganze Zeile hoch → grosse leere Flächen neben kurzen Karten (Screen
   (Verteilung erst nach dem Ausblenden neu).
 - Test: Verteilung (Reihenfolge, kürzeste Spalte), Spaltenzahl je Breite; Browser-Check 390 / 768 / 1024 / 1366 px.
 
-## #11 Tarnseite für Fremde (Idee 04.12., wartet auf „mach es“)
+## #11 Tarnseite für Fremde (Idee 04.12.; „mach es“ 04.12.; ✅ 0.4.2 – Text „leerer Kühlschrank“)
 Wer die Adresse ohne gekoppeltes Gerät öffnet, sieht nicht „Gerät koppeln“, sondern eine harmlose, lustige Seite
 (z. B. „Hier gibt’s nichts zu sehen – nur einen leeren Kühlschrank.“ mit kleiner Animation, ohne Hinweis auf
 Home Assistant, Listen oder Familie). Seitentitel neutral, `noindex` bleibt.

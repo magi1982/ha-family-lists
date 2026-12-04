@@ -172,6 +172,12 @@ class WebSync:
         self._notify()
 
     async def _round(self) -> int:
+        disp = listsettings.display(self.manager.settings)
+        if not self.access_mode and getattr(self, "_sent_auth", None) != (disp["device_idle"], disp["web_decoy"]):
+            try:
+                await self.async_auth()  # page settings (decoy page, idle limit) changed in Home Assistant
+            except SyncError as err:
+                _LOGGER.debug("Could not send the page settings: %s", err)
         snapshot = protocol.build_snapshot(await self.manager.async_web_lists(), self.manager.ids,
                                            ui=listsettings.display(self.manager.settings))
         digest = protocol.snapshot_hash(snapshot)
@@ -213,8 +219,10 @@ class WebSync:
             raise SyncError("off")
         if self.access_mode:
             raise SyncError("access_mode")
-        idle = listsettings.display(self.manager.settings)["device_idle"]
-        body = json.dumps(protocol.build_auth(idle, pair, remove), separators=(",", ":"), ensure_ascii=False).encode()
+        disp = listsettings.display(self.manager.settings)
+        body = json.dumps(protocol.build_auth(disp["device_idle"], pair, remove, disp["web_decoy"]),
+                          separators=(",", ":"), ensure_ascii=False).encode()
+        self._sent_auth = (disp["device_idle"], disp["web_decoy"])
         try:
             return protocol.parse_devices(await self._request("PUT", PATH_AUTH, body))
         except protocol.ProtocolError as err:

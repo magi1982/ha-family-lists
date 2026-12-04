@@ -20,7 +20,7 @@ CAT_COLORS = ("off", "icon", "card")
 HIDE_AFTER = (0, 3, 5, 10, -1)  # seconds; -1 = never (done items stay in place, struck through)
 DEVICE_IDLE = (0, 7, 30, 90, 180, 365)  # days a paired phone may stay unused (0 = never)
 DISPLAY_DEFAULTS = {"store_order": True, "theme": "ha", "style": "standard", "category_colors": "icon",
-                    "hide_done_after": 5, "device_idle": 90}
+                    "hide_done_after": 5, "device_idle": 90, "web_decoy": True}
 
 
 def display(settings: dict) -> dict:
@@ -35,6 +35,7 @@ def display(settings: dict) -> dict:
         and not isinstance(s.get("hide_done_after"), bool) else 5,
         "device_idle": s.get("device_idle") if s.get("device_idle") in DEVICE_IDLE
         and not isinstance(s.get("device_idle"), bool) else 90,
+        "web_decoy": s.get("web_decoy") if isinstance(s.get("web_decoy"), bool) else True,
     }
 
 

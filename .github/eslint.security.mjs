@@ -10,7 +10,7 @@ export default [{
       setInterval: "readonly", clearInterval: "readonly", navigator: "readonly", requestAnimationFrame: "readonly", fetch: "readonly",
       Response: "readonly", Request: "readonly", Headers: "readonly", URL: "readonly", crypto: "readonly",
       TextEncoder: "readonly", TextDecoder: "readonly", atob: "readonly", btoa: "readonly", console: "readonly",
-      history: "readonly", CustomEvent: "readonly", Node: "readonly" },
+      history: "readonly", CustomEvent: "readonly", Node: "readonly", ResizeObserver: "readonly" },
   },
   plugins: { "no-unsanitized": nounsanitized },
   rules: {

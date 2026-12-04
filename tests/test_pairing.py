@@ -41,7 +41,8 @@ def test_pair_hash_matches_worker():
 
 
 def test_build_auth_is_strict():
-    assert P.build_auth(90) == {"v": 1, "idle": 90, "pair": None, "remove": []}
+    assert P.build_auth(90) == {"v": 1, "idle": 90, "pair": None, "remove": [], "decoy": True}
+    assert P.build_auth(90, decoy=False)["decoy"] is False
     assert P.build_auth(0, remove="all")["remove"] == "all"
     assert P.build_auth(7, remove=[UUID, "todo.x", "<b>"])["remove"] == [UUID]
     with pytest.raises(ValueError):

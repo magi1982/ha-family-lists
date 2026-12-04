@@ -157,6 +157,8 @@ In the panel tap **📱 Pair phone**. Scan the QR code with the phone camera –
 The phone stays paired until you remove it under ⚙ → *Paired devices*, or until it was not opened for longer than
 *Sign out when unused*.
 
+**Visitors without a paired device** see a decoy page (“Nothing to see here – just an empty fridge.”). Tap the fridge 5× to open the code field, e.g. in the iPhone Home Screen app. Setting: ⚙ → *Paired devices* → *Show visitors*.
+
 <details><summary>Alternative: Cloudflare Access instead of pairing codes</summary>
 
 If your domain is on Cloudflare, you can put Cloudflare Access in front (e-mail one-time PIN): create a service token

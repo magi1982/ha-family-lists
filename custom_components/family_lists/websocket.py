@@ -118,7 +118,8 @@ async def ws_sync_now(hass: HomeAssistant, connection: websocket_api.ActiveConne
     vol.Optional("style"): vol.In(list(listsettings.STYLES)),
     vol.Optional("category_colors"): vol.In(list(listsettings.CAT_COLORS)),
     vol.Optional("hide_done_after"): vol.In(list(listsettings.HIDE_AFTER)),
-    vol.Optional("device_idle"): vol.In(list(listsettings.DEVICE_IDLE))})
+    vol.Optional("device_idle"): vol.In(list(listsettings.DEVICE_IDLE)),
+    vol.Optional("web_decoy"): bool})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_settings(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
@@ -128,7 +129,7 @@ async def ws_settings(hass: HomeAssistant, connection: websocket_api.ActiveConne
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "not loaded")
         return
     keys = ("modes", "order", "max_categories", "store_order", "theme", "style", "category_colors", "hide_done_after",
-            "device_idle")
+            "device_idle", "web_decoy")
     current = listsettings.display(manager.settings)
     await manager.async_save_settings({**current, **{k: msg[k] for k in keys if k in msg}})
     connection.send_result(msg["id"])

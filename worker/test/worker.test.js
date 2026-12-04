@@ -268,7 +268,7 @@ test('device mode: page code is public, data needs a paired device', async () =>
   assert.equal((await dcall(pageReq('/app.js'))).status, 200);
   const r = await dcall(pageReq('/api/lists'));
   assert.equal(r.status, 401);
-  assert.deepEqual(await r.json(), { error: 'pair' });
+  assert.deepEqual(await r.json(), { error: 'pair', decoy: true });
   assert.equal((await dcall(pageReq('/api/check', { method: 'POST', body: { id: uuid(), done: true } }))).status, 401);
 });
 
@@ -376,4 +376,17 @@ test('app icons for iPhone and Android are PNG', async () => {
     assert.deepEqual([...new Uint8Array(await r.arrayBuffer()).slice(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
   }
   assert.match(await (await dcall(pageReq('/'))).text(), /apple-touch-icon\.png/);
+});
+
+test('device mode: decoy setting from Home Assistant, old auth body still accepted', async () => {
+  let r = await dcall(pageReq('/api/lists'));
+  assert.deepEqual(await r.json(), { error: 'pair', decoy: true }, 'default: decoy page');
+  assert.equal((await dsync('PUT', '/api/sync/auth', { v: 1, idle: 90, pair: null, remove: [], decoy: false })).res.status, 200);
+  r = await dcall(pageReq('/api/lists'));
+  assert.deepEqual(await r.json(), { error: 'pair', decoy: false });
+  assert.equal((await dsync('PUT', '/api/sync/auth', { v: 1, idle: 90, pair: null, remove: [] })).res.status, 200, '0.4.0 body');
+  assert.equal((await dsync('PUT', '/api/sync/auth', { v: 1, idle: 90, pair: null, remove: [], decoy: 'yes' })).res.status, 400);
+  const html = await (await dcall(pageReq('/'))).text();
+  assert.match(html, /<html lang="de" class="t-auto decoy">/);
+  assert.match(html, /<title>Hallo<\/title>/);
 });

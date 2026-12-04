@@ -15,14 +15,14 @@ const DATA = {
 };
 
 export const INDEX_HTML = `<!doctype html>
-<html lang="de" class="t-auto">
+<html lang="de" class="t-auto decoy">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#121833">
 <meta name="robots" content="noindex, nofollow">
-<title>Family Listen</title>
+<title>Hallo</title>
 <meta name="apple-mobile-web-app-title" content="Family Listen">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -34,7 +34,7 @@ export const INDEX_HTML = `<!doctype html>
 </head>
 <body>
 <header class="top">
-  <h1 id="title">Listen</h1>
+  <h1 id="title"></h1>
   <button id="refresh" class="iconbtn" type="button" aria-label="Aktualisieren"><svg class="ri" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg></button>
   <button id="menu" class="iconbtn" type="button" aria-label="Design" aria-expanded="false"></button>
 </header>
@@ -130,6 +130,15 @@ main{max-width:760px;margin:0 auto;padding:8px 12px}
 .pair .err{color:var(--err);min-height:20px;margin:10px 0 0;font-size:14px}
 .pair .big{font:700 34px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.25em;margin:8px 0 16px;color:var(--fl-text)}
 .pair ol{text-align:left;color:var(--fl-text2);margin:0 0 12px;padding-left:22px;font-size:15px}
+.decoy .top,.decoy .tabs-wrap,.decoy .stamp{display:none}
+.dec{min-height:80vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--fl-text2)}
+.dec h2{margin:18px 0 6px;font-size:22px;color:var(--fl-text)}
+.dec p{margin:0;font-size:16px}
+.fridge{font-size:72px;line-height:1;border:0;background:transparent;cursor:default;animation:float 3s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
+.fridge.wob{animation:wob .4s ease-in-out}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes wob{0%,100%{transform:rotate(0)}25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+@media (prefers-reduced-motion:reduce){.fridge,.fridge.wob{animation:none}}
 .linkbtn{margin-top:14px;min-height:44px;border:0;background:transparent;color:var(--fl-accent);font-weight:600;cursor:pointer}
 `;
 
@@ -150,7 +159,8 @@ export const APP_JS = `'use strict';
     pairBtn: 'Koppeln', pairErr: 'Code falsch oder abgelaufen. Erzeuge in Home Assistant einen neuen.', pairRate: 'Zu viele Versuche – bitte kurz warten.',
     pairFull: 'Schon zu viele Geräte gekoppelt. Entferne eines in Home Assistant.', iosT: 'Zuerst auf den Home-Bildschirm',
     ios1: 'Tippe unten auf „Teilen“ → „Zum Home-Bildschirm“.', ios2: 'Öffne die neue App und gib diesen Code ein:',
-    iosHere: 'Nur hier im Browser verwenden' }
+    iosHere: 'Nur hier im Browser verwenden',
+    decoyT: 'Hier gibt’s nichts zu sehen.', decoyS: 'Nur ein leerer Kühlschrank.', decoyTitle: 'Leer' }
     : {
     title: 'Family Lists', refresh: 'Refresh', menu: 'Design & display', empty: 'Nothing left', emptySub: 'All done.', none: 'No lists yet',
     noneSub: 'As soon as Home Assistant sends the lists, they appear here.', done: 'Done', undo: 'Undo',
@@ -163,7 +173,8 @@ export const APP_JS = `'use strict';
     pairBtn: 'Pair', pairErr: 'Wrong or expired code. Make a new one in Home Assistant.', pairRate: 'Too many tries – please wait a moment.',
     pairFull: 'Too many devices are paired. Remove one in Home Assistant.', iosT: 'First add it to the Home Screen',
     ios1: 'Tap “Share” → “Add to Home Screen”.', ios2: 'Open the new app and enter this code:',
-    iosHere: 'Use only here in the browser' };
+    iosHere: 'Use only here in the browser',
+    decoyT: 'Nothing to see here.', decoyS: 'Just an empty fridge.', decoyTitle: 'Empty' };
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const NS = 'http://www.w3.org/2000/svg';
@@ -171,7 +182,7 @@ export const APP_JS = `'use strict';
     const p = document.createElementNS(NS, 'path'); p.setAttribute('d', D.icons[name] || D.icons['mdi:tag-outline']); s.append(p); return s; };
   let data = null; let sel = null; let showDone = false; let loading = false; let offline = false; let loginNeeded = false; let toastTimer = 0;
   const fading = new Map(); // id -> timer: ticked off here, still visible until the delay is over
-  let prefs = {}; let dev = ''; let pairNeeded = false; let pairMsg = ''; let iosCode = '';
+  let prefs = {}; let dev = ''; let pairNeeded = false; let pairMsg = ''; let iosCode = ''; let decoy = false; let taps = []; let revealed = false;
   try { sel = localStorage.getItem('fl_sel'); prefs = JSON.parse(localStorage.getItem('fl_prefs') || '{}') || {}; dev = localStorage.getItem('fl_dev') || ''; } catch (e) { prefs = {}; }
   if (!/^[A-Za-z0-9_-]{43}$/.test(dev)) dev = '';
   const setDev = (t) => { dev = t; try { if (t) localStorage.setItem('fl_dev', t); else localStorage.removeItem('fl_dev'); } catch (e) { /* private mode */ } };
@@ -195,7 +206,7 @@ export const APP_JS = `'use strict';
   applyTheme();
 
   document.documentElement.lang = L;
-  document.title = T.title; $('title').textContent = T.title; $('refresh').setAttribute('aria-label', T.refresh);
+ $('refresh').setAttribute('aria-label', T.refresh);
   $('menu').setAttribute('aria-label', T.menu); $('menu').append(svg('mdi:palette', 'ri'));
 
   const cur = () => (data && data.lists.find((l) => l.id === sel)) || (data && data.lists[0]) || null;
@@ -214,9 +225,10 @@ export const APP_JS = `'use strict';
     loading = true; $('refresh').classList.add('busy');
     try {
       const res = await fetch('/api/lists', { credentials: 'same-origin', redirect: 'manual', headers: { Accept: 'application/json', ...auth() } });
-      if (res.status === 401 && (await res.json().catch(() => ({}))).error === 'pair') { setDev(''); pairNeeded = true; data = null; }
+      const r401 = res.status === 401 ? await res.json().catch(() => ({})) : null;
+      if (r401 && r401.error === 'pair') { setDev(''); pairNeeded = true; data = null; decoy = r401.decoy !== false && !qrCode && !revealed; }
       else if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) { loginNeeded = true; }
-      else if (res.ok) { data = await res.json(); offline = false; loginNeeded = false; pairNeeded = false; applyTheme(); }
+      else if (res.ok) { data = await res.json(); offline = false; loginNeeded = false; pairNeeded = false; document.title = T.title; applyTheme(); }
       else offline = true;
     } catch (e) { offline = true; }
     loading = false; $('refresh').classList.remove('busy');
@@ -312,6 +324,20 @@ export const APP_JS = `'use strict';
     iosCode = ''; render();
   }
 
+  /** Visitors without a paired device see a harmless page. Tapping the fridge 5× within 3 s opens the code field. */
+  function decoyScreen(main) {
+    document.documentElement.classList.add('decoy'); document.title = T.decoyTitle;
+    const box = el('div', 'dec');
+    const fridge = el('button', 'fridge', '🧊'); fridge.type = 'button'; fridge.setAttribute('aria-label', T.decoyS);
+    fridge.addEventListener('click', () => {
+      const now = Date.now(); taps = taps.filter((t) => now - t < 3000); taps.push(now);
+      fridge.classList.remove('wob'); void fridge.offsetWidth; fridge.classList.add('wob');
+      if (taps.length >= 5) { revealed = true; decoy = false; taps = []; document.documentElement.classList.remove('decoy'); document.title = T.title; render(); }
+    });
+    box.append(fridge, el('h2', null, T.decoyT), el('p', null, T.decoyS));
+    main.append(box);
+  }
+
   function pairScreen(main) {
     const box = el('div', 'pair');
     if (iosCode) { // iPhone Safari: the Home Screen app has its own storage – pair there, not here
@@ -336,6 +362,8 @@ export const APP_JS = `'use strict';
     tabs.replaceChildren(); main.replaceChildren();
     stamp.className = 'stamp' + (offline ? ' err' : '');
     stamp.textContent = offline ? T.offline : (data && data.at ? T.stamp + ': ' + ago(data.at) : '');
+    if (pairNeeded && decoy && !iosCode) { stamp.textContent = ''; decoyScreen(main); return; }
+    document.documentElement.classList.remove('decoy'); $('title').textContent = T.title;
     if (pairNeeded) { stamp.textContent = ''; pairScreen(main); return; }
     if (loginNeeded) {
       const box = el('div', 'empty'); box.append(el('b', null, T.login), el('span', null, T.loginSub));

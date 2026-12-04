@@ -159,6 +159,8 @@ Im Panel **📱 Handy koppeln** antippen. QR-Code mit der Handy-Kamera scannen �
 Das Handy bleibt gekoppelt, bis du es unter ⚙ → *Gekoppelte Geräte* entfernst oder es länger als *Abmelden nach
 Nichtbenutzung* nicht geöffnet wurde.
 
+**Wer ohne gekoppeltes Gerät kommt,** sieht eine Tarnseite („Hier gibt’s nichts zu sehen – nur ein leerer Kühlschrank.“). Kühlschrank 5× antippen öffnet die Code-Eingabe, z. B. in der iPhone-App auf dem Home-Bildschirm. Einstellung: ⚙ → *Gekoppelte Geräte* → *Fremden zeigen*.
+
 <details><summary>Alternative: Cloudflare Access statt Kopplungs-Codes</summary>
 
 Liegt deine Domain bei Cloudflare, kannst du Cloudflare Access davor schalten (Einmal-Code per E-Mail): Service-Token und

@@ -1,0 +1,122 @@
+# Family Lists
+
+**English:** [README.md](README.md)
+
+Smarte Listen für Home Assistant: **jede To-do-Liste** (Einkauf, Baumarkt, To-dos …) in einem Panel in der
+Seitenleiste, mit Einträgen, die sich **selbst in Kategorien sortieren** – wie die Abteilungen im Laden. Auf Wunsch
+erscheinen die Listen auf **deiner eigenen, gesicherten Webseite** (Cloudflare). Dort können Familienmitglieder ohne
+Home-Assistant-Zugang auf dem Handy abhaken.
+
+> Family Lists ist der Nachfolger des Moduls *Smarte Listen* aus dem [Family Planer](https://github.com/magi1982/family-planer).
+
+| | |
+|---|---|
+| **Listen** | Alle `todo.*`-Entitäten (Microsoft To Do, Google Tasks, Bring!, AnyList, Todoist, HA-Einkaufsliste …). Neue Listen kommen automatisch dazu; private Listen lassen sich auslassen. |
+| **Kategorien** | Eingebautes Wissen (Deutsch/Englisch: Lebensmittel, Drogerie, Haushalt, Werkzeug, Schrauben, Farbe, Garten …), lernt aus jedem Verschieben, höchstens 5–20 Kategorien pro Liste, optional KI für unbekannte Einträge. |
+| **Panel** | Eintrag *Listen* in der Seitenleiste: Reiter pro Liste, hinzufügen, abhaken, verschieben, Kategorien bearbeiten, optimieren. Folgt dem HA-Design (hell/dunkel), funktioniert auf dem Handy. |
+| **Webseite** | Optional. Cloudflare Worker hinter Cloudflare Access. Mobile first, hell/dunkel, als App auf den Home-Bildschirm. Nur abhaken – kein Hinzufügen. |
+| **Voraussetzungen** | Home Assistant 2026.3 oder neuer. Keine Python-Pakete. Webseite: eine Domain bei Cloudflare (Gratis-Plan reicht). |
+
+## Inhalt
+- [Installation](#installation)
+- [Panel](#panel)
+- [Einstellungen](#einstellungen)
+- [Webseite](#webseite)
+- [So ist der Web-Sync gesichert](#so-ist-der-web-sync-gesichert)
+- [Datenschutz](#datenschutz)
+- [Entwicklung](#entwicklung)
+
+## Installation
+1. HACS → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/magi1982/ha-family-lists`, Typ *Integration*.
+2. **Family Lists** installieren, Home Assistant neu starten.
+3. *Einstellungen → Geräte & Dienste → Integration hinzufügen → Family Lists*.
+
+In der Seitenleiste erscheint **Listen**.
+
+## Panel
+- **Reiter** für jede Liste mit der Zahl offener Einträge; die zuletzt gewählte Liste bleibt gemerkt.
+- Oben **hinzufügen**; der Eintrag wird sofort einsortiert.
+- Eintrag **antippen** hakt ab; *Erledigt* zeigt abgehakte Einträge, *Erledigte löschen* entfernt sie.
+- **⇄ Verschieben** in eine andere Kategorie – die Liste merkt es sich fürs nächste Mal.
+- **Kategorien**: umbenennen, sortieren, hinzufügen, löschen. *Sonstiges* bleibt immer zuletzt.
+- **Optimieren**: sortiert alles neu und fragt (wenn eine KI-Aufgabe gewählt ist) die KI nach unbekannten Einträgen. Läuft im Hintergrund.
+- Oben rechts: Zustand der Webseite (*synchron* / *Fehler*); antippen synchronisiert sofort.
+
+## Einstellungen
+*Einstellungen → Geräte & Dienste → Family Lists → Konfigurieren*:
+
+| Einstellung | Bedeutung |
+|---|---|
+| **Diese Listen auslassen** | Hier gewählte Listen werden weder sortiert noch im Panel oder auf der Webseite gezeigt. Alles andere ist dabei, neue Listen automatisch. |
+| **Höchstens Kategorien pro Liste** | 5–20. Selten gebrauchte Kategorien werden in *Sonstiges* zusammengefasst. |
+| **KI-Aufgabe** (optional) | Nur für *Optimieren*. Die KI darf nur Kategorie*namen* vorschlagen; sie kann nie eine Aktion auslösen. |
+| **Web-Sync an** | Notschalter: Aus stoppt sofort jede Verbindung. |
+| **Adresse der Seite** | Nur `https://` mit Domainnamen (keine IP, kein Port, Pfad oder Login). |
+| **Access-Service-Token** | Client ID und Secret aus Cloudflare Zero Trust. Das Secret wird nie wieder angezeigt. |
+| **Sync-Intervall** | 30–900 s fürs Abholen der Häkchen. Änderungen in Home Assistant gehen innert Sekunden raus. |
+| **Neue Signatur-Schlüssel erzeugen** | Erzeugt zwei neue Schlüssel (einmal angezeigt). Die alten gelten sofort nicht mehr. |
+
+Ein Diagnose-Sensor **Web-Sync** zeigt `Aus`, `Wartet`, `OK` oder `Fehler` (mit dem letzten Fehlercode, nie Inhalte).
+
+## Webseite
+Die Seite läuft als Cloudflare Worker auf deiner eigenen Subdomain (z. B. `listen.example.org`). Du brauchst eine
+Domain bei Cloudflare und Node.js auf deinem Computer. Alle Befehle im Ordner `worker/`.
+
+### 1. Worker und Datenbank
+```bash
+cd worker
+npm install
+cp wrangler.toml wrangler.local.toml          # wrangler.local.toml ist git-ignoriert – echte Werte nur dort
+npx wrangler login
+npx wrangler d1 create family-lists           # database_id in wrangler.local.toml übernehmen
+npx wrangler d1 execute family-lists --remote --file=schema.sql
+```
+In `wrangler.local.toml` unter `routes` deine Subdomain und die `database_id` eintragen.
+
+### 2. Cloudflare Access (Zero Trust)
+1. *Zero Trust → Access → Service auth → Create service token* (z. B. „Home Assistant“). **Client ID** und **Client Secret** notieren.
+2. *Zero Trust → Access → Applications → Add → Self-hosted*, Domain = deine Subdomain (ganze Seite).
+   - Policy 1 **Allow**: *Emails* = die Adresse(n) der Personen, die die Listen sehen dürfen. Login per Einmal-Code oder Google/Apple. Sitzung z. B. 30 Tage.
+   - Policy 2 **Service Auth**: *Service token* = das Token aus Schritt 1.
+3. Den **Application Audience (AUD) Tag** der Anwendung und deine Team-Domain (`<team>.cloudflareaccess.com`) in
+   `wrangler.local.toml` eintragen (`ACCESS_AUD`, `ACCESS_TEAM_DOMAIN`), die Client ID des Service-Tokens bei `SERVICE_TOKEN_CLIENT_ID`.
+
+### 3. Schlüssel und Secrets
+In Home Assistant: *Family Lists → Konfigurieren → Webseite*: einschalten, Adresse und Service-Token eintragen, senden.
+Home Assistant zeigt jetzt **einmal** zwei Schlüssel. Hinterlege sie als Secrets, zusammen mit den erlaubten E-Mail-Adressen:
+```bash
+npx wrangler secret put KEY_REQUEST  -c wrangler.local.toml   # erster Schlüssel aus Home Assistant
+npx wrangler secret put KEY_RESPONSE -c wrangler.local.toml   # zweiter Schlüssel
+npx wrangler secret put ALLOWED_EMAILS -c wrangler.local.toml # z. B. anna@example.org,ben@example.org
+npm run deploy
+```
+Danach in Home Assistant auf *Senden* klicken. Innert einer Minute zeigt der Sensor `OK` und die Seite die Listen.
+
+### 4. Auf dem Handy
+Adresse öffnen, einmal anmelden (Code per E-Mail), dann *Teilen → Zum Home-Bildschirm*.
+
+## So ist der Web-Sync gesichert
+- **Das Haus bleibt zu.** Home Assistant macht nur ausgehende HTTPS-Anfragen. Kein offener Port, kein Webhook, kein VPN; der Worker kennt weder die Adresse deines Hauses noch einen Schlüssel dafür.
+- **Zwei Schlösser vor der Seite.** Cloudflare Access lässt nur die erlaubten E-Mail-Adressen und das Service-Token durch. Der Worker prüft das Access-Token zusätzlich selbst (RS256-Signatur, Aussteller, Audience, Ablauf) und trennt beides: Der Browser kann die Sync-Endpunkte nie benutzen, das Service-Token nie die Seite.
+- **Signiert in beide Richtungen.** Anfragen sind mit Schlüssel A signiert, Antworten mit Schlüssel B (HMAC-SHA256, ±60 s). Jede Antwort ist an die Nonce ihrer Anfrage gebunden; Nonces werden gespeichert, nichts lässt sich wiederholen. Home Assistant verwirft jede unsignierte oder falsch signierte Antwort und folgt nie Weiterleitungen.
+- **Fast nichts kommt rein.** Vom Web nimmt Home Assistant genau `{"v":1,"done":[IDs],"undone":[IDs]}` an (max. 64 KB). Die IDs sind zufällige UUIDs, die Home Assistant selbst erzeugt hat; unbekannte IDs, IDs ausgelassener Listen, Text und Zusatzfelder werden ignoriert. Die einzige mögliche Wirkung ist *Eintrag erledigt / nicht erledigt* – umkehrbar, nichts wird gelöscht.
+- **Interne Namen bleiben zu Hause.** Entity-IDs und To-do-UIDs verlassen Home Assistant nie; E-Mail-Adressen werden aus Listennamen entfernt.
+- **Gehärtete Seite.** Strenge CSP ohne Inline-Code, keine fremden Skripte, Schriften oder Tracker, nur `textContent`, CSRF-Schutz (Origin, eigener Header, nur JSON), Rate-Limit, HSTS, `no-store`, keine Request-Logs.
+- **Schlimmster Fall:** Jemand übernimmt dein Cloudflare-Konto oder Handy/E-Mail einer erlaubten Person. Dann kann er die freigegebenen Listen lesen und Einträge abhaken – in dein Haus kommt er nicht.
+
+Details und die Prüftabelle: [SECURITY.md](SECURITY.md).
+
+## Datenschutz
+- Auf der Webseite liegen nur Listennamen, Einträge, Kategorien und Erledigt-Status – keine Personennamen, keine anderen Daten aus deinem Haus.
+- Ausgelassene Listen verlassen Home Assistant nie.
+- Die Diagnose enthält nur Zahlen und Einstellungen ohne Schlüssel, Token, Adresse oder Listeninhalte.
+
+## Entwicklung
+```bash
+pip install pytest && pytest -q tests           # Protokoll, Kategorien, Signaturen Python <-> Worker
+cd worker && node --test test/*.test.js         # Access-JWT, HMAC, Replay, CSRF, Schema, Rate-Limit
+```
+CI: hassfest, HACS-Prüfung, Tests, Bandit, ESLint (unsichere DOM-Stellen), CodeQL (GitHub-Standard-Setup), Dependabot.
+
+## Lizenz
+MIT

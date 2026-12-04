@@ -1,0 +1,121 @@
+# Family Lists
+
+**Deutsch:** [README.de.md](README.de.md)
+
+Smart lists for Home Assistant: **every to-do list** (shopping, DIY store, to-dos …) in one sidebar panel, with items
+that **sort themselves into categories** – like the aisles in a shop. Optionally, the lists appear on **your own,
+secure web page** (Cloudflare), where family members without Home Assistant access can tick items off on their phone.
+
+> Family Lists is the successor of the *Smart lists* module of [Family Planer](https://github.com/magi1982/family-planer).
+
+| | |
+|---|---|
+| **Lists** | All `todo.*` entities (Microsoft To Do, Google Tasks, Bring!, AnyList, Todoist, HA shopping list …). New lists are added automatically; private lists can be left out. |
+| **Categories** | Built-in knowledge (German/English: groceries, drugstore, household, tools, screws, paint, garden …), learns from every move, at most 5–20 categories per list, optional AI for unknown items. |
+| **Panel** | Sidebar entry *Lists*: tabs per list, add, tick off, move, edit categories, optimise. Follows the HA theme (light/dark), works on phones. |
+| **Web page** | Optional. Cloudflare Worker behind Cloudflare Access. Mobile first, light/dark, installable on the home screen. Only ticking off – no adding. |
+| **Requirements** | Home Assistant 2026.3 or newer. No Python packages. Web page: a domain on Cloudflare (free plan is enough). |
+
+## Contents
+- [Installation](#installation)
+- [Panel](#panel)
+- [Settings](#settings)
+- [Web page](#web-page)
+- [How the web sync is secured](#how-the-web-sync-is-secured)
+- [Privacy](#privacy)
+- [Development](#development)
+
+## Installation
+1. HACS → ⋮ → *Custom repositories* → `https://github.com/magi1982/ha-family-lists`, type *Integration*.
+2. Install **Family Lists**, restart Home Assistant.
+3. *Settings → Devices & services → Add integration → Family Lists*.
+
+The sidebar now shows **Lists**.
+
+## Panel
+- **Tabs** for every list with the number of open items; the last chosen list is remembered.
+- **Add** an item at the top; it is sorted at once.
+- **Tap** an item to tick it off; *Done* shows ticked items, *Clear done* removes them.
+- **⇄ Move** an item to another category – the list remembers it for next time.
+- **Categories**: rename, reorder, add, delete. *Other* always stays last.
+- **Optimise**: sorts everything again and (if an AI task is set) asks the AI about unknown items. Runs in the background.
+- Top right: state of the web page (*in sync* / *error*); tap it to sync now.
+
+## Settings
+*Settings → Devices & services → Family Lists → Configure*:
+
+| Setting | Meaning |
+|---|---|
+| **Leave out these lists** | Lists chosen here are neither sorted nor shown in the panel or on the web page. Everything else is included, new lists automatically. |
+| **Maximum categories per list** | 5–20. Rarely used categories are merged into *Other*. |
+| **AI task** (optional) | Only for *Optimise*. The AI may only suggest category *names*; it can never trigger an action. |
+| **Web sync on** | Emergency switch: off stops every connection at once. |
+| **Address of the page** | Only `https://` with a domain name (no IP, port, path or login). |
+| **Access service token** | Client ID and secret from Cloudflare Zero Trust. The secret is never shown again. |
+| **Sync interval** | 30–900 s for fetching ticks. Changes in Home Assistant are sent within seconds. |
+| **Create new signing keys** | Creates two new keys (shown once). The old ones stop working immediately. |
+
+A diagnostic sensor **Web sync** shows `off`, `waiting`, `ok` or `error` (with the last error code, never content).
+
+## Web page
+The page runs as a Cloudflare Worker on your own subdomain (e.g. `lists.example.org`). You need a domain managed by
+Cloudflare and Node.js on your computer. All commands run in the `worker/` folder.
+
+### 1. Worker and database
+```bash
+cd worker
+npm install
+cp wrangler.toml wrangler.local.toml          # wrangler.local.toml is git-ignored – real values only go there
+npx wrangler login
+npx wrangler d1 create family-lists           # copy the database_id into wrangler.local.toml
+npx wrangler d1 execute family-lists --remote --file=schema.sql
+```
+In `wrangler.local.toml` set your subdomain under `routes` and the `database_id`.
+
+### 2. Cloudflare Access (Zero Trust)
+1. *Zero Trust → Access → Service auth → Create service token* (e.g. "Home Assistant"). Note **Client ID** and **Client Secret**.
+2. *Zero Trust → Access → Applications → Add → Self-hosted*, domain = your subdomain (whole site).
+   - Policy 1 **Allow**: *Emails* = the address(es) of the people who may see the lists. Login method: one-time PIN or Google/Apple. Session e.g. 30 days.
+   - Policy 2 **Service Auth**: *Service token* = the token from step 1.
+3. Copy the application's **Application Audience (AUD) tag** and your team domain (`<team>.cloudflareaccess.com`) into
+   `wrangler.local.toml` (`ACCESS_AUD`, `ACCESS_TEAM_DOMAIN`), the service token's Client ID into `SERVICE_TOKEN_CLIENT_ID`.
+
+### 3. Keys and secrets
+In Home Assistant: *Family Lists → Configure → Web page*: switch on, enter the address and the service token, submit.
+Home Assistant now shows two keys **once**. Store them as secrets, together with the allowed e-mail addresses:
+```bash
+npx wrangler secret put KEY_REQUEST  -c wrangler.local.toml   # first key shown in Home Assistant
+npx wrangler secret put KEY_RESPONSE -c wrangler.local.toml   # second key
+npx wrangler secret put ALLOWED_EMAILS -c wrangler.local.toml # e.g. anna@example.org,ben@example.org
+npm run deploy
+```
+Then click *Submit* in Home Assistant. Within a minute the sensor shows `ok` and the page shows the lists.
+
+### 4. On the phone
+Open the address, sign in once (code by e-mail), then *Share → Add to Home Screen*.
+
+## How the web sync is secured
+- **The house stays closed.** Home Assistant only makes outgoing HTTPS requests. No open port, no webhook, no VPN; the Worker has no address of and no key for your home.
+- **Two locks in front of the page.** Cloudflare Access lets only the allowed e-mail addresses and the service token through. The Worker checks the Access token again itself (RS256 signature, issuer, audience, expiry) and separates both: the browser can never use the sync endpoints, the service token never the page.
+- **Signed in both directions.** Requests are signed with key A, answers with key B (HMAC-SHA256, ±60 s). Every answer is bound to the nonce of its request; nonces are stored, so nothing can be replayed. Home Assistant drops every unsigned or wrongly signed answer and never follows redirects.
+- **Almost nothing comes in.** From the web Home Assistant accepts exactly `{"v":1,"done":[ids],"undone":[ids]}` (max. 64 KB). Ids are random UUIDs that Home Assistant created itself; unknown ids, ids of left-out lists, text and extra fields are ignored. The only possible effect is *item done / not done* – reversible, nothing is deleted.
+- **Internal names stay at home.** Entity ids and to-do uids never leave Home Assistant; e-mail addresses are removed from list names.
+- **Hardened page.** Strict CSP without inline code, no third-party scripts, fonts or trackers, `textContent` only, CSRF protection (Origin, custom header, JSON only), rate limit, HSTS, `no-store`, no request logs.
+- **Worst case:** someone takes over your Cloudflare account or the phone/e-mail of an allowed person. Then they can read the shared lists and tick items off – they cannot reach your home.
+
+Details and the review table: [SECURITY.md](SECURITY.md).
+
+## Privacy
+- The web page stores only list names, item texts, categories and done flags – no names of people, no other data from your home.
+- Lists you leave out never leave Home Assistant.
+- Diagnostics contain only counts and settings without keys, tokens, address or list contents.
+
+## Development
+```bash
+pip install pytest && pytest -q tests           # protocol, categories, Python <-> Worker signatures
+cd worker && node --test test/*.test.js         # Access JWT, HMAC, replay, CSRF, schema, rate limit
+```
+CI: hassfest, HACS validation, tests, Bandit, ESLint (unsafe DOM sinks), CodeQL (GitHub default setup), Dependabot.
+
+## License
+MIT

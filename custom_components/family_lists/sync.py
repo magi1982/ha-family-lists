@@ -1,0 +1,237 @@
+"""Web sync: Home Assistant pushes the lists to the own Cloudflare page and fetches the ticks.
+
+Only outgoing HTTPS requests. Every answer is verified (signature, size, schema) before anything is used, and
+the only thing that can change in the house is the done/not-done status of an item we published ourselves.
+"""
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from datetime import datetime, timedelta
+import json
+import logging
+import time
+from typing import TYPE_CHECKING, Any
+
+import aiohttp
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
+from homeassistant.util import dt as dt_util
+
+from . import protocol
+from .const import (
+    CONF_CF_CLIENT_ID,
+    CONF_CF_CLIENT_SECRET,
+    CONF_INTERVAL,
+    CONF_KEY_REQ,
+    CONF_KEY_RES,
+    CONF_WEB_ENABLED,
+    CONF_WEB_URL,
+    DEFAULT_INTERVAL,
+    FULL_UPLOAD_EVERY,
+    HTTP_TIMEOUT,
+    MAX_INTERVAL,
+    MIN_INTERVAL,
+)
+
+if TYPE_CHECKING:
+    from .manager import FamilyLists
+
+_LOGGER = logging.getLogger(__name__)
+PATH_LISTS = "/api/sync/lists"
+PATH_CHANGES = "/api/sync/changes"
+
+
+class SyncError(Exception):
+    """A sync step failed; the message is a short code, never content."""
+
+
+def web_config(options: dict) -> dict[str, Any] | None:
+    """Validated web settings, or None when the sync is off or incomplete."""
+    if not options.get(CONF_WEB_ENABLED):
+        return None
+    try:
+        url = protocol.normalize_url(options.get(CONF_WEB_URL))
+    except ValueError:
+        return None
+    cid, secret = str(options.get(CONF_CF_CLIENT_ID) or ""), str(options.get(CONF_CF_CLIENT_SECRET) or "")
+    kreq, kres = options.get(CONF_KEY_REQ), options.get(CONF_KEY_RES)
+    if not (cid and secret and protocol.valid_key(kreq) and protocol.valid_key(kres)) or kreq == kres:
+        return None
+    try:
+        interval = int(options.get(CONF_INTERVAL, DEFAULT_INTERVAL))
+    except (TypeError, ValueError):
+        interval = DEFAULT_INTERVAL
+    return {"url": url, "client_id": cid, "client_secret": secret, "key_req": kreq, "key_res": kres,
+            "interval": max(MIN_INTERVAL, min(MAX_INTERVAL, interval))}
+
+
+class WebSync:
+    def __init__(self, hass: HomeAssistant, manager: FamilyLists, options: dict) -> None:
+        self.hass = hass
+        self.manager = manager
+        self.cfg = web_config(options)
+        self._lock = asyncio.Lock()
+        self._unsub_interval: Callable[[], None] | None = None
+        self._unsub_soon: Callable[[], None] | None = None
+        self._listeners: list[Callable[[], None]] = []
+        self._last_hash = ""
+        self._last_upload = 0.0
+        self.state = "off" if self.cfg is None else "waiting"
+        self.last_success: datetime | None = None
+        self.last_error: str | None = None
+        self.applied_total = 0
+        self._failures = 0
+
+    # ------------------------------------------------------------------ lifecycle
+    @callback
+    def start(self) -> None:
+        if self.cfg is None:
+            return
+        self._unsub_interval = async_track_time_interval(
+            self.hass, self._tick, timedelta(seconds=self.cfg["interval"]), name="family_lists web sync")
+        self.schedule(10)
+
+    @callback
+    def stop(self) -> None:
+        for unsub in (self._unsub_interval, self._unsub_soon):
+            if unsub:
+                unsub()
+        self._unsub_interval = self._unsub_soon = None
+
+    @callback
+    def add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
+        self._listeners.append(cb)
+
+        @callback
+        def remove() -> None:
+            if cb in self._listeners:
+                self._listeners.remove(cb)
+        return remove
+
+    def status(self) -> dict[str, Any]:
+        return {"state": self.state, "last_success": self.last_success.isoformat() if self.last_success else None,
+                "last_error": self.last_error}
+
+    @callback
+    def _notify(self) -> None:
+        for cb in list(self._listeners):
+            cb()
+        self.manager.changed(save=False)
+
+    @callback
+    def schedule(self, delay: float = 3) -> None:
+        """Run soon (debounced), e.g. after a list changed."""
+        if self.cfg is None:
+            return
+        if self._unsub_soon:
+            self._unsub_soon()
+
+        @callback
+        def run(_now: datetime) -> None:
+            self._unsub_soon = None
+            self.hass.async_create_task(self.async_run())
+
+        self._unsub_soon = async_call_later(self.hass, delay, run)
+
+    @callback
+    def _tick(self, _now: datetime) -> None:
+        self.hass.async_create_task(self.async_run())
+
+    # ------------------------------------------------------------------ one round
+    async def async_run(self) -> None:
+        if self.cfg is None or self._lock.locked():
+            return
+        async with self._lock:
+            try:
+                applied = await self._round()
+            except SyncError as err:
+                self._fail(str(err))
+                return
+            except protocol.ProtocolError as err:
+                self._fail(f"answer_{err}")
+                return
+            except Exception as err:  # noqa: BLE001 - the sync must never break Home Assistant
+                self._fail(type(err).__name__)
+                return
+            self.state, self.last_error, self._failures = "ok", None, 0
+            self.last_success = dt_util.utcnow()
+            self._notify()
+        if applied:
+            self.schedule(3)  # upload the new state so the page shows it
+
+    def _fail(self, code: str) -> None:
+        self._failures += 1
+        self.state, self.last_error = "error", code
+        if self._failures in (1, 10) or self._failures % 60 == 0:
+            _LOGGER.warning("Web sync failed (%s), attempt %s", code, self._failures)
+        self._notify()
+
+    async def _round(self) -> int:
+        snapshot = protocol.build_snapshot(await self.manager.async_web_lists(), self.manager.ids)
+        digest = protocol.snapshot_hash(snapshot)
+        self.manager.schedule_save()  # new ids must survive a restart
+        if digest != self._last_hash or time.time() - self._last_upload > FULL_UPLOAD_EVERY:
+            body = json.dumps(snapshot, separators=(",", ":"), ensure_ascii=False).encode()
+            protocol.parse_ack(await self._request("PUT", PATH_LISTS, body))
+            self._last_hash, self._last_upload = digest, time.time()
+        done, undone = protocol.parse_changes(await self._request("GET", PATH_CHANGES, b""))
+        if not done and not undone:
+            return 0
+        current: dict[str, dict[str, str]] = {}
+        for entity in {e for e, _u in (self.manager.ids.lookup(i) or (None, None) for i in done | undone) if e}:
+            items = await self.manager.async_items(entity)
+            if items is not None:
+                current[entity] = {i["uid"]: i.get("status") for i in items if isinstance(i.get("uid"), str)}
+        actions = protocol.plan_actions(done, undone, self.manager.ids, current, set(self.manager.entities()))
+        for act in actions:
+            try:
+                await self.hass.services.async_call(
+                    "todo", "update_item", {"item": act.uid, "status": act.status},
+                    target={"entity_id": act.entity}, blocking=True)
+            except Exception as err:  # noqa: BLE001 - one failing list must not stop the others
+                _LOGGER.debug("Could not update an item of %s: %s", act.entity, type(err).__name__)
+                continue
+            self.manager.forget_items_cache(act.entity)
+            self.applied_total += 1
+        if actions:
+            self._last_hash = ""  # force upload of the new state
+        return len(actions)
+
+    async def _request(self, method: str, path: str, body: bytes) -> bytes:
+        cfg = self.cfg
+        assert cfg is not None
+        headers = protocol.sign_request(cfg["key_req"], method, path, body)
+        nonce = headers["X-FL-Nonce"]
+        headers.update({"CF-Access-Client-Id": cfg["client_id"], "CF-Access-Client-Secret": cfg["client_secret"],
+                        "Accept": "application/json"})
+        if body:
+            headers["Content-Type"] = "application/json"
+        session = async_get_clientsession(self.hass)  # TLS certificates are always verified
+        try:
+            async with session.request(method, cfg["url"] + path, data=body or None, headers=headers,
+                                       allow_redirects=False,
+                                       timeout=aiohttp.ClientTimeout(total=HTTP_TIMEOUT)) as resp:
+                status, resp_headers = resp.status, dict(resp.headers)
+                buf = bytearray()
+                async for chunk in resp.content.iter_chunked(8192):
+                    buf += chunk
+                    if len(buf) > protocol.MAX_RESPONSE_BYTES:
+                        raise SyncError("too_large")  # stop reading at once
+                data = bytes(buf)
+        except TimeoutError as err:
+            raise SyncError("timeout") from err
+        except aiohttp.ClientError as err:
+            raise SyncError("network") from err
+        if len(data) > protocol.MAX_RESPONSE_BYTES:
+            raise SyncError("too_large")
+        if status in (301, 302, 303, 307, 308):
+            raise SyncError("redirect")  # e.g. an Access login page: never followed
+        if status != 200:
+            raise SyncError(f"http_{status}")
+        try:
+            protocol.verify_response(cfg["key_res"], nonce, resp_headers, status, data)
+        except protocol.ProtocolError as err:
+            raise SyncError(f"response_{err}") from err
+        return data

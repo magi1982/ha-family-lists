@@ -1,0 +1,51 @@
+# CodeQL runs through GitHub's "default setup" (Settings -> Code security). This workflow adds the rest.
+name: Security
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  bandit:
+    name: Bandit (Python SAST)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install bandit==1.8.6
+      - run: bandit -r custom_components -ll
+
+  dom-xss:
+    name: Unsafe DOM sinks (eslint no-unsanitized)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm i --no-save eslint@9 eslint-plugin-no-unsanitized@4
+      - run: npx eslint -c .github/eslint.security.mjs custom_components/family_lists/frontend worker/src
+
+  secrets-in-repo:
+    name: No real config committed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Template must keep its placeholders
+        run: |
+          grep -q 'lists.example.org' worker/wrangler.toml
+          grep -q '00000000-0000-0000-0000-000000000000' worker/wrangler.toml
+          ! git ls-files | grep -E '(^|/)(wrangler\.local\.toml|\.dev\.vars|\.env)$'

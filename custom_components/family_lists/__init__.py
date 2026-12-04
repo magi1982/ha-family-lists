@@ -1,0 +1,72 @@
+"""Family Lists: smart, self-sorting to-do and shopping lists for Home Assistant, with an optional secure web page."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from homeassistant.components import frontend, panel_custom
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
+
+from . import websocket
+from .const import DOMAIN, PANEL_COMPONENT, PANEL_URL, STATIC_URL
+from .manager import FamilyLists
+from .sync import WebSync
+
+PLATFORMS = [Platform.SENSOR]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+type FamilyListsConfigEntry = ConfigEntry[FamilyLists]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    websocket.async_register(hass)
+    return True
+
+
+async def _register_frontend(hass: HomeAssistant, manager: FamilyLists) -> None:
+    root = hass.data.setdefault(DOMAIN, {})
+    if not root.get("static"):
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(STATIC_URL, str(Path(__file__).parent / "frontend"), False)])
+        root["static"] = True
+    version = (await hass.async_add_executor_job(_manifest_version))
+    title = "Listen" if manager.lang == "de" else "Lists"
+    await panel_custom.async_register_panel(
+        hass, frontend_url_path=PANEL_URL, webcomponent_name=PANEL_COMPONENT,
+        module_url=f"{STATIC_URL}/family-lists-panel.js?v={version}", sidebar_title=title,
+        sidebar_icon="mdi:format-list-checks", require_admin=False, config={}, embed_iframe=False)
+
+
+def _manifest_version() -> str:
+    import json
+    return json.loads((Path(__file__).parent / "manifest.json").read_text(encoding="utf-8"))["version"]
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: FamilyListsConfigEntry) -> bool:
+    manager = FamilyLists(hass, entry)
+    await manager.async_load()
+    manager.sync = WebSync(hass, manager, dict(entry.options))
+    entry.runtime_data = manager
+    await _register_frontend(hass, manager)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    manager.async_start()
+    manager.sync.start()
+    entry.async_on_unload(entry.add_update_listener(_async_reload))
+    return True
+
+
+async def _async_reload(hass: HomeAssistant, entry: FamilyListsConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: FamilyListsConfigEntry) -> bool:
+    manager = entry.runtime_data
+    manager.sync.stop()
+    ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    await manager.async_stop()
+    frontend.async_remove_panel(hass, PANEL_URL)
+    return ok

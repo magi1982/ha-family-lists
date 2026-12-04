@@ -1,0 +1,25 @@
+{
+  "domain": "family_lists",
+  "name": "Family Lists",
+  "after_dependencies": [
+    "todo",
+    "ai_task"
+  ],
+  "codeowners": [
+    "@magi1982"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http",
+    "frontend",
+    "panel_custom",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/magi1982/ha-family-lists",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/magi1982/ha-family-lists/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

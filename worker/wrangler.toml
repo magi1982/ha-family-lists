@@ -1,0 +1,24 @@
+# Family Lists – Cloudflare Worker. TEMPLATE: copy to wrangler.local.toml (git-ignored) and fill in your values there.
+# Secrets (never in this file):  npx wrangler secret put KEY_REQUEST | KEY_RESPONSE | ALLOWED_EMAILS
+name = "family-lists"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false            # only reachable on your own domain, behind Cloudflare Access
+preview_urls = false
+
+routes = [
+  { pattern = "lists.example.org", custom_domain = true }
+]
+
+[vars]
+ACCESS_TEAM_DOMAIN = "your-team.cloudflareaccess.com"
+ACCESS_AUD = "your-access-application-aud-tag"
+SERVICE_TOKEN_CLIENT_ID = "your-service-token-client-id.access"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "family-lists"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[observability]
+enabled = false                # no request logs (they could contain list texts)

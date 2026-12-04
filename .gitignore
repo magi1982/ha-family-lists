@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+node_modules/
+worker/wrangler.local.toml
+worker/.wrangler/
+worker/.dev.vars
+.env
+*.log

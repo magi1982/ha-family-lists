@@ -1,0 +1,90 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Family Lists",
+        "description": "Smart lists for every to-do list in Home Assistant: items sort themselves into categories (like the aisles in a shop). Optionally the lists can be shown on your own secure web page. Click Submit to set it up."
+      }
+    },
+    "abort": {
+      "already_configured": "Family Lists is already set up.",
+      "single_instance_allowed": "Family Lists is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Family Lists",
+        "menu_options": {
+          "lists": "Lists and categories",
+          "web": "Web page (Cloudflare)",
+          "keys": "Create new signing keys"
+        }
+      },
+      "lists": {
+        "title": "Lists and categories",
+        "description": "All to-do lists are included, new ones automatically. Choose the lists that should be left out – they are neither sorted nor shown on the web page.",
+        "data": {
+          "excluded": "Leave out these lists",
+          "max_categories": "Maximum categories per list",
+          "ai_task": "AI task (optional)"
+        },
+        "data_description": {
+          "excluded": "Private lists stay at home: they never appear in the panel or on the web page.",
+          "max_categories": "Between 5 and 20. Rarely used categories are merged into 'Other'.",
+          "ai_task": "Only used for the 'Optimise' button: the AI suggests category names for items the built-in knowledge does not know. Its answer can only become a category name, never an action."
+        }
+      },
+      "web": {
+        "title": "Web page (Cloudflare)",
+        "description": "Shows the shared lists on your own page (Cloudflare Worker behind Cloudflare Access). Home Assistant only sends outgoing requests; from the web only 'item done / not done' comes back. Setup guide: README → Web page.",
+        "data": {
+          "web_enabled": "Web sync on",
+          "web_url": "Address of the page",
+          "cf_client_id": "Access service token: Client ID",
+          "cf_client_secret": "Access service token: Client Secret",
+          "interval": "Sync interval"
+        },
+        "data_description": {
+          "web_enabled": "Emergency switch: off stops every connection immediately.",
+          "web_url": "Only https:// with a domain name, e.g. https://lists.example.org",
+          "cf_client_id": "From Cloudflare Zero Trust → Access → Service auth.",
+          "cf_client_secret": "Leave empty to keep the stored secret. It is never shown again.",
+          "interval": "How often ticks are fetched (30–900 seconds). Changes in Home Assistant are sent within seconds."
+        }
+      },
+      "keys": {
+        "title": "Create new signing keys",
+        "description": "Creates two new keys. The old ones stop working immediately; you must store the new ones in the Worker.",
+        "data": {
+          "confirm": "Yes, create new keys"
+        }
+      },
+      "show_keys": {
+        "title": "Store these keys now",
+        "description": "The keys are shown **only once**. Store them as Worker secrets, then click Submit:\n\n`npx wrangler secret put KEY_REQUEST`\n```\n{key_request}\n```\n`npx wrangler secret put KEY_RESPONSE`\n```\n{key_response}\n```\nNever put them in a file in the repository."
+      }
+    },
+    "error": {
+      "invalid_url": "Only https:// with a domain name (no IP address, port, path or login).",
+      "required": "Required when the web sync is on.",
+      "too_long": "Value too long."
+    },
+    "abort": {
+      "keys_unchanged": "Nothing changed."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "web_sync": {
+        "name": "Web sync",
+        "state": {
+          "off": "Off",
+          "waiting": "Waiting",
+          "ok": "OK",
+          "error": "Error"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Family Lists",
+        "description": "Smarte Listen für jede To-do-Liste in Home Assistant: Einträge sortieren sich selbst in Kategorien (wie die Abteilungen im Laden). Auf Wunsch erscheinen die Listen auf deiner eigenen, gesicherten Webseite. Mit Senden einrichten."
+      }
+    },
+    "abort": {
+      "already_configured": "Family Lists ist schon eingerichtet.",
+      "single_instance_allowed": "Family Lists ist schon eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Family Lists",
+        "menu_options": {
+          "lists": "Listen und Kategorien",
+          "web": "Webseite (Cloudflare)",
+          "keys": "Neue Signatur-Schlüssel erzeugen"
+        }
+      },
+      "lists": {
+        "title": "Listen und Kategorien",
+        "description": "Alle To-do-Listen sind dabei, neue automatisch. Wähle die Listen, die ausgelassen werden – sie werden weder sortiert noch auf der Webseite gezeigt.",
+        "data": {
+          "excluded": "Diese Listen auslassen",
+          "max_categories": "Höchstens Kategorien pro Liste",
+          "ai_task": "KI-Aufgabe (optional)"
+        },
+        "data_description": {
+          "excluded": "Private Listen bleiben zu Hause: Sie erscheinen weder im Panel noch auf der Webseite.",
+          "max_categories": "Zwischen 5 und 20. Selten gebrauchte Kategorien werden in „Sonstiges“ zusammengefasst.",
+          "ai_task": "Nur für den Knopf „Optimieren“: Die KI schlägt Kategorienamen für Einträge vor, die das eingebaute Wissen nicht kennt. Ihre Antwort kann nur ein Kategoriename werden, nie eine Aktion."
+        }
+      },
+      "web": {
+        "title": "Webseite (Cloudflare)",
+        "description": "Zeigt die freigegebenen Listen auf deiner eigenen Seite (Cloudflare Worker hinter Cloudflare Access). Home Assistant sendet nur ausgehende Anfragen; vom Web kommt nur „Eintrag erledigt / nicht erledigt“ zurück. Anleitung: README → Webseite.",
+        "data": {
+          "web_enabled": "Web-Sync an",
+          "web_url": "Adresse der Seite",
+          "cf_client_id": "Access-Service-Token: Client ID",
+          "cf_client_secret": "Access-Service-Token: Client Secret",
+          "interval": "Sync-Intervall"
+        },
+        "data_description": {
+          "web_enabled": "Notschalter: Aus stoppt sofort jede Verbindung.",
+          "web_url": "Nur https:// mit Domainnamen, z. B. https://listen.example.org",
+          "cf_client_id": "Aus Cloudflare Zero Trust → Access → Service auth.",
+          "cf_client_secret": "Leer lassen, um das gespeicherte Secret zu behalten. Es wird nie wieder angezeigt.",
+          "interval": "Wie oft Häkchen abgeholt werden (30–900 Sekunden). Änderungen in Home Assistant gehen innert Sekunden raus."
+        }
+      },
+      "keys": {
+        "title": "Neue Signatur-Schlüssel erzeugen",
+        "description": "Erzeugt zwei neue Schlüssel. Die alten gelten sofort nicht mehr; die neuen musst du im Worker hinterlegen.",
+        "data": {
+          "confirm": "Ja, neue Schlüssel erzeugen"
+        }
+      },
+      "show_keys": {
+        "title": "Diese Schlüssel jetzt hinterlegen",
+        "description": "Die Schlüssel werden **nur einmal** angezeigt. Hinterlege sie als Worker-Secrets und klicke dann auf Senden:\n\n`npx wrangler secret put KEY_REQUEST`\n```\n{key_request}\n```\n`npx wrangler secret put KEY_RESPONSE`\n```\n{key_response}\n```\nNie in eine Datei im Repository schreiben."
+      }
+    },
+    "error": {
+      "invalid_url": "Nur https:// mit Domainnamen (keine IP-Adresse, kein Port, Pfad oder Login).",
+      "required": "Pflicht, wenn der Web-Sync an ist.",
+      "too_long": "Wert zu lang."
+    },
+    "abort": {
+      "keys_unchanged": "Nichts geändert."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "web_sync": {
+        "name": "Web-Sync",
+        "state": {
+          "off": "Aus",
+          "waiting": "Wartet",
+          "ok": "OK",
+          "error": "Fehler"
+        }
+      }
+    }
+  }
+}

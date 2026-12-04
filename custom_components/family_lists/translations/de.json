@@ -33,20 +33,22 @@
       },
       "web": {
         "title": "Webseite (Cloudflare)",
-        "description": "Zeigt die freigegebenen Listen auf deiner eigenen Seite (Cloudflare Worker hinter Cloudflare Access). Home Assistant sendet nur ausgehende Anfragen; vom Web kommt nur „Eintrag erledigt / nicht erledigt“ zurück. Anleitung: README → Webseite.",
+        "description": "Zeigt die freigegebenen Listen auf deiner eigenen Seite (Cloudflare Pages). Handys werden einmal mit einem Code aus dem Panel gekoppelt (Family Listen → Handy koppeln). Home Assistant macht nur ausgehende Anfragen; aus dem Web kommt nur «erledigt / nicht erledigt» zurück. Anleitung: README → Webseite.",
         "data": {
           "web_enabled": "Web-Sync an",
           "web_url": "Adresse der Seite",
-          "cf_client_id": "Access-Service-Token: Client ID",
-          "cf_client_secret": "Access-Service-Token: Client Secret",
-          "interval": "Sync-Intervall"
+          "cf_client_id": "Nur mit Cloudflare Access davor: Client ID",
+          "cf_client_secret": "Nur mit Cloudflare Access: Client Secret",
+          "interval": "Sync-Intervall",
+          "clear_token": "Access-Service-Token entfernen"
         },
         "data_description": {
           "web_enabled": "Notschalter: Aus stoppt sofort jede Verbindung.",
           "web_url": "Nur https mit Domainnamen, z. B. deine eigene Subdomain. Keine IP-Adresse, kein Port oder Pfad.",
-          "cf_client_id": "Aus Cloudflare Zero Trust → Access → Service auth.",
+          "cf_client_id": "Leer lassen für die Anmeldung mit Kopplungs-Code (empfohlen). Aus Cloudflare Zero Trust → Access → Service auth.",
           "cf_client_secret": "Leer lassen, um das gespeicherte Secret zu behalten. Es wird nie wieder angezeigt.",
-          "interval": "Wie oft Häkchen abgeholt werden (30–900 Sekunden). Änderungen in Home Assistant gehen innert Sekunden raus."
+          "interval": "Wie oft Häkchen abgeholt werden (30–900 Sekunden). Änderungen in Home Assistant gehen innert Sekunden raus.",
+          "clear_token": "Von Cloudflare Access auf Kopplungs-Codes wechseln."
         }
       },
       "keys": {

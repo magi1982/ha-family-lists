@@ -128,7 +128,7 @@ test('the browser user can never use the sync endpoints and the service token ne
 });
 
 test('refuses to run when not fully configured', async () => {
-  for (const missing of ['ACCESS_AUD', 'KEY_REQUEST', 'ALLOWED_EMAILS', 'SERVICE_TOKEN_CLIENT_ID']) {
+  for (const missing of ['ACCESS_TEAM_DOMAIN', 'KEY_REQUEST', 'ALLOWED_EMAILS', 'SERVICE_TOKEN_CLIENT_ID']) {
     const env = { ...ENV, [missing]: '' };
     assert.equal((await call(new Request(ORIGIN + '/', { headers: { 'cf-access-jwt-assertion': await userJwt() } }), env)).status, 503);
   }
@@ -241,4 +241,108 @@ test('page assets: no inline code, design classes present', async () => {
   assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|eval\(|new Function/);
   const res = await get('/');
   assert.match(res.headers.get('content-security-policy'), /default-src 'none'/);
+});
+
+// ------------------------------------------------------------------------------------------------ device mode (no Cloudflare Access)
+const DEV_ENV = { KEY_REQUEST: KEY_REQ, KEY_RESPONSE: KEY_RES };
+const dcall = (req) => handle(req, DEV_ENV, { store, fetcher: () => { throw new Error('no network in device mode'); } });
+
+async function dsync(method, path, obj) {
+  const { req, nonce } = await syncReq(method, path, obj, { token: 'unused' });
+  const headers = new Headers(req.headers); headers.delete('cf-access-jwt-assertion');
+  const res = await dcall(new Request(req.url, { method, headers, body: obj == null ? undefined : JSON.stringify(obj) }));
+  return { res, nonce };
+}
+async function auth(body) {
+  const { res } = await dsync('PUT', '/api/sync/auth', { v: 1, idle: 90, pair: null, remove: [], ...body });
+  return res.status === 200 ? res.json() : res.status;
+}
+const pairing = async (code, name = 'Handy A', exp = Math.floor(Date.now() / 1000) + 600) => auth({ pair: { h: await hmacHex(KEY_REQ, `FL1-PAIR\n${code}`), exp, name } });
+const pageReq = (path, { method = 'GET', body, headers = {} } = {}) => new Request(ORIGIN + path, { method,
+  headers: method === 'POST' ? { origin: ORIGIN, 'content-type': 'application/json', 'x-fl-app': '1', 'sec-fetch-site': 'same-origin', 'cf-connecting-ip': '198.51.100.7', ...headers } : headers,
+  body: body == null ? undefined : JSON.stringify(body) });
+const tryCode = (code, headers) => dcall(pageReq('/api/pair', { method: 'POST', body: { code }, headers }));
+
+test('device mode: page code is public, data needs a paired device', async () => {
+  assert.equal((await dcall(pageReq('/'))).status, 200);
+  assert.equal((await dcall(pageReq('/app.js'))).status, 200);
+  const r = await dcall(pageReq('/api/lists'));
+  assert.equal(r.status, 401);
+  assert.deepEqual(await r.json(), { error: 'pair' });
+  assert.equal((await dcall(pageReq('/api/check', { method: 'POST', body: { id: uuid(), done: true } }))).status, 401);
+});
+
+test('device mode: one-time code pairs exactly one device, then the key works (header or cookie)', async () => {
+  const snap = snapshot();
+  assert.equal((await dsync('PUT', '/api/sync/lists', snap)).res.status, 200);
+  await pairing('482913');
+  const ok = await tryCode('482913');
+  assert.equal(ok.status, 200);
+  const { t } = await ok.json();
+  assert.match(t, /^[A-Za-z0-9_-]{43}$/);
+  const cookie = ok.headers.get('set-cookie');
+  assert.match(cookie, /^__Host-fl=[A-Za-z0-9_-]{43}; Path=\/; Max-Age=7776000; Secure; HttpOnly; SameSite=Strict$/);
+  assert.equal((await tryCode('482913')).status, 400, 'code is used up');
+  const byHeader = await dcall(pageReq('/api/lists', { headers: { 'x-fl-device': t } }));
+  assert.equal(byHeader.status, 200);
+  assert.equal((await byHeader.json()).lists[0].items.length, 2);
+  assert.match(byHeader.headers.get('set-cookie'), /^__Host-fl=/, 'cookie renewed on every visit');
+  assert.equal((await dcall(pageReq('/api/lists', { headers: { cookie: `x=1; __Host-fl=${t}` } }))).status, 200);
+  const id = snap.lists[0].items[0].id;
+  assert.equal((await dcall(pageReq('/api/check', { method: 'POST', body: { id, done: true }, headers: { 'x-fl-device': t } }))).status, 200);
+  assert.equal((await dcall(pageReq('/api/check', { method: 'POST', body: { id, done: true }, headers: { 'x-fl-device': t, origin: 'https://evil.example' } }))).status, 403);
+  // the device key never opens the sync side, and Home Assistant sees the device without its key
+  assert.equal((await dcall(new Request(ORIGIN + '/api/sync/changes', { headers: { 'x-fl-device': t, cookie: `__Host-fl=${t}` } }))).status, 401);
+  const devs = (await auth({})).devices;
+  assert.equal(devs.length, 1);
+  assert.deepEqual(Object.keys(devs[0]).sort(), ['created', 'id', 'name', 'seen']);
+  assert.equal(devs[0].name, 'Handy A');
+});
+
+test('device mode: 3 tries, expiry, wrong format and rate limit', async () => {
+  await pairing('111111');
+  for (const c of ['000000', '000001', '000002']) assert.equal((await tryCode(c)).status, 400);
+  assert.equal((await tryCode('111111')).status, 400, 'right code after 3 wrong tries is refused');
+  await pairing('222222', 'x', Math.floor(Date.now() / 1000) + 1);
+  store.pairing.exp = Math.floor(Date.now() / 1000) - 1;
+  assert.equal((await tryCode('222222')).status, 400, 'expired');
+  for (const c of ['12345', '1234567', 'abcdef', 123456]) assert.equal((await tryCode(c)).status, 400);
+  assert.equal((await dcall(pageReq('/api/pair', { method: 'POST', body: { code: '123456', x: 1 } }))).status, 400);
+  assert.equal((await tryCode('123456', { 'x-fl-app': '' })).status, 403);
+  let last;
+  for (let i = 0; i < 12; i += 1) last = await tryCode('999999', { 'cf-connecting-ip': '203.0.113.9' });
+  assert.equal(last.status, 429);
+});
+
+test('device mode: Home Assistant removes devices, idle devices expire', async () => {
+  await pairing('333333'); const a = (await (await tryCode('333333')).json()).t;
+  await pairing('444444', 'Handy B'); const b = (await (await tryCode('444444')).json()).t;
+  const devs = (await auth({})).devices;
+  assert.equal(devs.length, 2);
+  await auth({ remove: [devs.find((d) => d.name === 'Handy A').id] });
+  assert.equal((await dcall(pageReq('/api/lists', { headers: { 'x-fl-device': a } }))).status, 401, 'removed at once');
+  assert.equal((await dcall(pageReq('/api/lists', { headers: { 'x-fl-device': b } }))).status, 200);
+  await auth({ idle: 7 });
+  for (const d of store.devices.values()) d.seen -= 8 * 86400;
+  assert.equal((await dcall(pageReq('/api/lists', { headers: { 'x-fl-device': b } }))).status, 401, 'unused for longer than the limit');
+  assert.equal((await auth({})).devices.length, 0);
+  await pairing('555555'); await tryCode('555555');
+  await auth({ remove: 'all' });
+  assert.equal((await auth({})).devices.length, 0);
+});
+
+test('device mode: auth sync is strict', async () => {
+  const now = Math.floor(Date.now() / 1000); const h = 'a'.repeat(64);
+  const bad = [
+    { v: 1, idle: 90, pair: null }, { v: 1, idle: 5, pair: null, remove: [] }, { v: 1, idle: 90, pair: null, remove: ['x'] },
+    { v: 1, idle: 90, pair: { h, exp: now + 3600, name: 'x' }, remove: [] }, { v: 1, idle: 90, pair: { h: 'zz', exp: now + 60, name: 'x' }, remove: [] },
+    { v: 1, idle: 90, pair: { h, exp: now + 60, name: '<b>' }, remove: [] }, { v: 1, idle: 90, pair: { h, exp: now + 60, name: '' }, remove: [] },
+    { v: 1, idle: 90, pair: { h, exp: now + 60, name: 'x', code: '1' }, remove: [] },
+  ];
+  for (const b of bad) assert.equal((await dsync('PUT', '/api/sync/auth', b)).res.status, 400, JSON.stringify(b));
+  // in Access mode there is no pairing at all
+  const { req } = await syncReq('PUT', '/api/sync/auth', { v: 1, idle: 90, pair: null, remove: [] });
+  assert.equal((await call(req)).status, 404);
+  assert.equal((await call(new Request(ORIGIN + '/api/pair', { method: 'POST', headers: { 'cf-access-jwt-assertion': await userJwt(), origin: ORIGIN,
+    'content-type': 'application/json', 'x-fl-app': '1' }, body: '{"code":"123456"}' }))).status, 405);
 });

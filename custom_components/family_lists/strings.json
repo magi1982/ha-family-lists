@@ -33,20 +33,22 @@
       },
       "web": {
         "title": "Web page (Cloudflare)",
-        "description": "Shows the shared lists on your own page (Cloudflare Worker behind Cloudflare Access). Home Assistant only sends outgoing requests; from the web only 'item done / not done' comes back. Setup guide: README → Web page.",
+        "description": "Shows the shared lists on your own page (Cloudflare Pages). Phones are paired once with a code from the panel (Family Lists → Pair phone). Home Assistant only sends outgoing requests; from the web only 'item done / not done' comes back. Setup guide: README → Web page.",
         "data": {
           "web_enabled": "Web sync on",
           "web_url": "Address of the page",
-          "cf_client_id": "Access service token: Client ID",
-          "cf_client_secret": "Access service token: Client Secret",
-          "interval": "Sync interval"
+          "cf_client_id": "Only with Cloudflare Access in front: Client ID",
+          "cf_client_secret": "Only with Cloudflare Access: Client Secret",
+          "interval": "Sync interval",
+          "clear_token": "Remove the Access service token"
         },
         "data_description": {
           "web_enabled": "Emergency switch: off stops every connection immediately.",
           "web_url": "Only https with a domain name, e.g. your own subdomain. No IP address, port or path.",
-          "cf_client_id": "From Cloudflare Zero Trust → Access → Service auth.",
+          "cf_client_id": "Leave empty for sign-in with pairing codes (recommended). From Cloudflare Zero Trust → Access → Service auth.",
           "cf_client_secret": "Leave empty to keep the stored secret. It is never shown again.",
-          "interval": "How often ticks are fetched (30–900 seconds). Changes in Home Assistant are sent within seconds."
+          "interval": "How often ticks are fetched (30–900 seconds). Changes in Home Assistant are sent within seconds.",
+          "clear_token": "Switch from Cloudflare Access to pairing codes."
         }
       },
       "keys": {

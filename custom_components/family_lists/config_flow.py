@@ -99,10 +99,13 @@ class FamilyListsOptionsFlow(OptionsFlow):
                     errors[CONF_WEB_URL] = "invalid_url"
             if enabled and not url and CONF_WEB_URL not in errors:
                 errors[CONF_WEB_URL] = "required"
-            if enabled and not cid:
-                errors[CONF_CF_CLIENT_ID] = "required"
-            if enabled and not secret:
+            if user_input.get("clear_token"):
+                cid, secret = "", ""
+            # Cloudflare Access service token is optional (only with Access in front): both or none
+            if cid and not secret:
                 errors[CONF_CF_CLIENT_SECRET] = "required"
+            if secret and not cid:
+                errors[CONF_CF_CLIENT_ID] = "required"
             if len(cid) > 200 or len(secret) > 200:
                 errors["base"] = "too_long"
             if not errors:
@@ -121,6 +124,7 @@ class FamilyListsOptionsFlow(OptionsFlow):
             vol.Optional(CONF_WEB_URL, description={"suggested_value": cur.get(CONF_WEB_URL, "")}): URL_SELECTOR,
             vol.Optional(CONF_CF_CLIENT_ID, description={"suggested_value": cur.get(CONF_CF_CLIENT_ID, "")}): TEXT_SELECTOR,
             vol.Optional(CONF_CF_CLIENT_SECRET): SECRET_SELECTOR,  # never shown again; empty keeps the stored one
+            vol.Optional("clear_token", default=False): selector.BooleanSelector(),
             vol.Required(CONF_INTERVAL, default=int(cur.get(CONF_INTERVAL, DEFAULT_INTERVAL))): INTERVAL_SELECTOR,
         })
         return self.async_show_form(step_id="web", data_schema=schema, errors=errors)

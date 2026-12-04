@@ -41,6 +41,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 PATH_LISTS = "/api/sync/lists"
 PATH_CHANGES = "/api/sync/changes"
+PATH_AUTH = "/api/sync/auth"
 
 
 class SyncError(Exception):
@@ -57,7 +58,9 @@ def web_config(options: dict) -> dict[str, Any] | None:
         return None
     cid, secret = str(options.get(CONF_CF_CLIENT_ID) or ""), str(options.get(CONF_CF_CLIENT_SECRET) or "")
     kreq, kres = options.get(CONF_KEY_REQ), options.get(CONF_KEY_RES)
-    if not (cid and secret and protocol.valid_key(kreq) and protocol.valid_key(kres)) or kreq == kres:
+    if bool(cid) != bool(secret):  # Access service token: both or none (none = sign-in with device codes)
+        return None
+    if not (protocol.valid_key(kreq) and protocol.valid_key(kres)) or kreq == kres:
         return None
     try:
         interval = int(options.get(CONF_INTERVAL, DEFAULT_INTERVAL))
@@ -200,13 +203,41 @@ class WebSync:
             self._last_hash = ""  # force upload of the new state
         return len(actions)
 
+    @property
+    def access_mode(self) -> bool:
+        return bool(self.cfg and self.cfg["client_id"])
+
+    async def async_auth(self, pair: dict | None = None, remove: list[str] | str | None = None) -> list[dict]:
+        """Send a pairing code (as HMAC) and/or remove devices; returns the paired devices. Raises SyncError."""
+        if self.cfg is None:
+            raise SyncError("off")
+        if self.access_mode:
+            raise SyncError("access_mode")
+        idle = listsettings.display(self.manager.settings)["device_idle"]
+        body = json.dumps(protocol.build_auth(idle, pair, remove), separators=(",", ":"), ensure_ascii=False).encode()
+        try:
+            return protocol.parse_devices(await self._request("PUT", PATH_AUTH, body))
+        except protocol.ProtocolError as err:
+            raise SyncError(f"response_{err}") from err
+
+    async def async_new_pairing(self, name: str) -> dict:
+        """Make a one-time code (10 min) and send only its HMAC to the web page. Returns code, link and expiry."""
+        if self.cfg is None:
+            raise SyncError("off")
+        code = protocol.new_pair_code()
+        exp = int(time.time()) + protocol.PAIR_TTL
+        await self.async_auth(pair={"h": protocol.pair_hash(self.cfg["key_req"], code), "exp": exp,
+                                    "name": protocol.device_name(name)})
+        return {"code": code, "url": f"{self.cfg['url']}/#pair={code}", "exp": exp}
+
     async def _request(self, method: str, path: str, body: bytes) -> bytes:
         cfg = self.cfg
         assert cfg is not None
         headers = protocol.sign_request(cfg["key_req"], method, path, body)
         nonce = headers["X-FL-Nonce"]
-        headers.update({"CF-Access-Client-Id": cfg["client_id"], "CF-Access-Client-Secret": cfg["client_secret"],
-                        "Accept": "application/json"})
+        headers["Accept"] = "application/json"
+        if cfg["client_id"]:  # only with Cloudflare Access in front
+            headers.update({"CF-Access-Client-Id": cfg["client_id"], "CF-Access-Client-Secret": cfg["client_secret"]})
         if body:
             headers["Content-Type"] = "application/json"
         session = async_get_clientsession(self.hass)  # TLS certificates are always verified

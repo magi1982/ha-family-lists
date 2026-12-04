@@ -8,10 +8,11 @@ from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 
-from . import listsettings
+from . import listsettings, qrcodegen
 from .const import DOMAIN
 from .manager import FamilyLists
-from .protocol import COLORS
+from .protocol import COLORS, MAX_DEVICE_NAME, is_id
+from .sync import SyncError
 
 ENTITY = vol.All(str, vol.Length(min=6, max=255), vol.Match(r"^todo\.[a-z0-9_]+$"))
 CAT_ID = vol.All(str, vol.Length(min=1, max=24), vol.Match(r"^[a-z0-9_]+$"))
@@ -27,7 +28,7 @@ def _manager(hass: HomeAssistant) -> FamilyLists | None:
 @callback
 def async_register(hass: HomeAssistant) -> None:
     for handler in (ws_subscribe, ws_optimize, ws_assign, ws_categories, ws_sync_now, ws_settings, ws_store_order,
-                    ws_user_prefs):
+                    ws_user_prefs, ws_pair, ws_devices):
         websocket_api.async_register_command(hass, handler)
 
 
@@ -116,7 +117,8 @@ async def ws_sync_now(hass: HomeAssistant, connection: websocket_api.ActiveConne
     vol.Optional("theme"): vol.In(list(listsettings.THEME_DEFAULTS)),
     vol.Optional("style"): vol.In(list(listsettings.STYLES)),
     vol.Optional("category_colors"): vol.In(list(listsettings.CAT_COLORS)),
-    vol.Optional("hide_done_after"): vol.In(list(listsettings.HIDE_AFTER))})
+    vol.Optional("hide_done_after"): vol.In(list(listsettings.HIDE_AFTER)),
+    vol.Optional("device_idle"): vol.In(list(listsettings.DEVICE_IDLE))})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_settings(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
@@ -125,7 +127,8 @@ async def ws_settings(hass: HomeAssistant, connection: websocket_api.ActiveConne
     if manager is None:
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "not loaded")
         return
-    keys = ("modes", "order", "max_categories", "store_order", "theme", "style", "category_colors", "hide_done_after")
+    keys = ("modes", "order", "max_categories", "store_order", "theme", "style", "category_colors", "hide_done_after",
+            "device_idle")
     current = listsettings.display(manager.settings)
     await manager.async_save_settings({**current, **{k: msg[k] for k in keys if k in msg}})
     connection.send_result(msg["id"])
@@ -158,3 +161,53 @@ async def ws_user_prefs(hass: HomeAssistant, connection: websocket_api.ActiveCon
         return
     await manager.async_set_user_prefs(connection.user.id, {k: msg.get(k) for k in ("theme", "style")})
     connection.send_result(msg["id"])
+
+
+def _qr(text: str) -> list[str]:
+    """QR code as rows of "1"/"0" (made here in Home Assistant – no online QR service)."""
+    code = qrcodegen.QrCode.encode_text(text, qrcodegen.QrCode.Ecc.MEDIUM)
+    n = code.get_size()
+    return ["".join("1" if code.get_module(x, y) else "0" for x in range(n)) for y in range(n)]
+
+
+def _web(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]):
+    manager = _manager(hass)
+    if manager is None or manager.sync is None or manager.sync.cfg is None:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "web sync off")
+        return None
+    if manager.sync.access_mode:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_SUPPORTED, "cloudflare access")
+        return None
+    return manager.sync
+
+
+@websocket_api.websocket_command({vol.Required("type"): "family_lists/pair",
+                                  vol.Optional("name", default=""): vol.All(str, vol.Length(max=MAX_DEVICE_NAME))})
+@websocket_api.async_response
+async def ws_pair(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """New one-time code for pairing a phone (every Home Assistant user may do this). Only its HMAC leaves the house."""
+    sync = _web(hass, connection, msg)
+    if sync is None:
+        return
+    try:
+        res = await sync.async_new_pairing(msg["name"] or "Gerät")
+    except SyncError as err:
+        connection.send_error(msg["id"], "sync_failed", str(err))
+        return
+    connection.send_result(msg["id"], {**res, "qr": _qr(res["url"])})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "family_lists/devices",
+                                  vol.Optional("remove", default=[]): vol.Any("all", vol.All([str], vol.Length(max=100)))})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_devices(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Paired devices (from the web page) and removing them. Admins only."""
+    sync = _web(hass, connection, msg)
+    if sync is None:
+        return
+    remove = msg["remove"] if msg["remove"] == "all" else [i for i in msg["remove"] if is_id(i)]
+    try:
+        connection.send_result(msg["id"], {"devices": await sync.async_auth(remove=remove)})
+    except SyncError as err:
+        connection.send_error(msg["id"], "sync_failed", str(err))

@@ -430,7 +430,9 @@ class FamilyLists:
                          "managed": (self._platform(entity) or "") in listsettings.OFF_PLATFORMS})
         return {"lists": rows, "max_categories": self.max_categories, **listsettings.display(self.settings),
                 "planer": self.planer_theme(),
-                "web_ready": bool(self.sync is not None and self.sync.cfg is not None)}
+                "web_ready": bool(self.sync is not None and self.sync.cfg is not None),
+                "web_mode": None if self.sync is None or self.sync.cfg is None else
+                ("access" if self.sync.access_mode else "device")}
 
     async def async_web_lists(self) -> list[dict]:
         """Everything the web may see: shared lists with their items and categories."""

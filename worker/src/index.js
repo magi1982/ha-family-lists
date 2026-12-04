@@ -1,17 +1,26 @@
-// Family Lists – Cloudflare Worker.
+// Family Lists – Cloudflare Worker (also runs as Cloudflare Pages _worker.js).
 //
-//  Browser (behind Cloudflare Access, allowed e-mail only)      Home Assistant (Access service token + HMAC)
-//    GET  /                 page                                  PUT /api/sync/lists    snapshot of the lists
-//    GET  /api/lists        lists with pending ticks              GET /api/sync/changes  ticks not yet taken over
+//  Browser                                                    Home Assistant (HMAC A/B, + Access service token in Access mode)
+//    GET  /                 page (code only, no data)            PUT /api/sync/lists    snapshot of the lists
+//    POST /api/pair         one-time code -> device key          GET /api/sync/changes  ticks not yet taken over
+//    GET  /api/lists        lists with pending ticks             PUT /api/sync/auth     pairing code, remove devices, list devices
 //    POST /api/check        tick / untick one item
+//
+// Sign-in: "device" mode (default) – a phone is paired once with a 6-digit code made in Home Assistant (single use,
+// 10 min, 3 tries) and then carries a random 256-bit device key. "access" mode – Cloudflare Access in front (set ACCESS_AUD).
 //
 // The Worker never contacts Home Assistant. It only stores what Home Assistant sends and the ticks from the page.
 
-import { sha256Hex, signResponse, verifyAccessJwt, verifyRequest } from './security.js';
-import { D1Store, MAX_BODY, changesAnswer, itemIndex, pageView, staleChanges, validateCheck, validateSnapshot } from './logic.js';
+import { hmacHex, sha256Hex, signResponse, verifyAccessJwt, verifyRequest } from './security.js';
+import { D1Store, IDLE_CHOICES, MAX_BODY, MAX_DEVICES, changesAnswer, itemIndex, pageView, staleChanges, validateAuth, validateCheck, validatePair, validateSnapshot } from './logic.js';
 import { APP_CSS, APP_JS, ICON_SVG, INDEX_HTML, MANIFEST } from './page.js';
 
 const RATE_PER_MINUTE = 120;
+const PAIR_RATE_IP = 10; // code attempts per minute and address – the 3 tries per code are the real limit
+const PAIR_RATE_ALL = 30;
+const COOKIE = '__Host-fl';
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+const DEFAULT_IDLE = 90;
 const utf8 = new TextEncoder();
 
 const BASE_HEADERS = {
@@ -43,8 +52,46 @@ async function readBody(request, max) {
 
 function config(env) {
   const emails = String(env.ALLOWED_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-  return { team: env.ACCESS_TEAM_DOMAIN, aud: env.ACCESS_AUD, emails, serviceId: env.SERVICE_TOKEN_CLIENT_ID,
-    keyReq: env.KEY_REQUEST, keyRes: env.KEY_RESPONSE };
+  return { mode: env.ACCESS_AUD ? 'access' : 'device', team: env.ACCESS_TEAM_DOMAIN, aud: env.ACCESS_AUD, emails,
+    serviceId: env.SERVICE_TOKEN_CLIENT_ID, keyReq: env.KEY_REQUEST, keyRes: env.KEY_RESPONSE };
+}
+
+function configured(cfg) {
+  if (!cfg.keyReq || !cfg.keyRes || cfg.keyReq === cfg.keyRes) return false;
+  return cfg.mode === 'device' || !!(cfg.team && cfg.aud && cfg.serviceId && cfg.emails.length);
+}
+
+const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const pairHash = (cfg, code) => hmacHex(cfg.keyReq, `FL1-PAIR\n${code}`);
+const sameHex = (a, b) => { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i += 1) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
+
+function cookieOf(request) {
+  for (const part of (request.headers.get('cookie') || '').split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === COOKIE) return v.join('=');
+  }
+  return '';
+}
+
+async function idleDays(store) {
+  const raw = await store.getConf('idle');
+  return raw !== null && IDLE_CHOICES.includes(Number(raw)) ? Number(raw) : DEFAULT_IDLE;
+}
+
+function deviceCookie(token, idle) {
+  const age = idle ? idle * 86400 : 400 * 86400; // browsers keep cookies at most 400 days; renewed on every visit
+  return `${COOKIE}=${token}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Strict`;
+}
+
+/** Device mode: the key from the X-FL-Device header (app storage) or the cookie. Expired devices are removed. */
+async function deviceOf(request, store, now) {
+  const token = request.headers.get('x-fl-device') || cookieOf(request);
+  if (!TOKEN.test(token)) return null;
+  const dev = await store.deviceByHash(await sha256Hex(utf8.encode(token)));
+  if (!dev) return null;
+  const idle = await idleDays(store);
+  if (idle && dev.seen < now - idle * 86400) { await store.removeDevices([dev.id]); return null; }
+  return { kind: 'user', id: dev.id, token, seen: dev.seen, idle };
 }
 
 async function identify(request, cfg, fetcher) {
@@ -58,7 +105,8 @@ async function identify(request, cfg, fetcher) {
 async function handleSync(request, url, cfg, store) {
   const method = request.method;
   const path = url.pathname;
-  if (!((method === 'PUT' && path === '/api/sync/lists') || (method === 'GET' && path === '/api/sync/changes'))) return fail(404, 'not_found');
+  const authPath = method === 'PUT' && path === '/api/sync/auth' && cfg.mode === 'device';
+  if (!((method === 'PUT' && path === '/api/sync/lists') || (method === 'GET' && path === '/api/sync/changes') || authPath)) return fail(404, 'not_found');
   if (url.search) return fail(400, 'query');
   let body;
   try { body = method === 'PUT' ? await readBody(request, MAX_BODY) : new Uint8Array(0); } catch (e) { return fail(413, 'too_large'); }
@@ -67,7 +115,15 @@ async function handleSync(request, url, cfg, store) {
   if (!(await store.useNonce(sig.nonce, Math.floor(Date.now() / 1000)))) return fail(401, 'replay');
 
   let answer;
-  if (method === 'PUT') {
+  if (authPath) {
+    const now = Math.floor(Date.now() / 1000);
+    let auth;
+    try { auth = validateAuth(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)), now); } catch (e) { return fail(400, 'schema'); }
+    await store.setConf('idle', auth.idle);
+    await store.removeDevices(auth.remove);
+    if (auth.pair) await store.setPairing(auth.pair);
+    answer = { v: 1, devices: await store.listDevices() };
+  } else if (method === 'PUT') {
     let snapshot;
     try { snapshot = validateSnapshot(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body))); } catch (e) { return fail(400, 'schema'); }
     const prev = await store.getState();
@@ -91,24 +147,51 @@ function sameOrigin(request, url) {
     && (request.headers.get('content-type') || '').split(';')[0].trim() === 'application/json';
 }
 
+/** Page code and icons: the same for everyone, contain no data. */
+function asset(request, url) {
+  if (request.method !== 'GET') return null;
+  const path = url.pathname;
+  if (path === '/' || path === '/index.html') return respond(INDEX_HTML, 200, 'text/html; charset=utf-8');
+  if (path === '/app.js') return respond(APP_JS, 200, 'text/javascript; charset=utf-8');
+  if (path === '/app.css') return respond(APP_CSS, 200, 'text/css; charset=utf-8');
+  if (path === '/icon.svg') return respond(ICON_SVG, 200, 'image/svg+xml');
+  if (path === '/manifest.webmanifest') return respond(MANIFEST, 200, 'application/manifest+json');
+  return null;
+}
+
+async function handlePair(request, url, cfg, store) {
+  if (!sameOrigin(request, url)) return fail(403, 'origin');
+  const now = Math.floor(Date.now() / 1000);
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  if ((await store.hit(`p${(await sha256Hex(utf8.encode(ip))).slice(0, 16)}`, now)) > PAIR_RATE_IP
+    || (await store.hit('pair', now)) > PAIR_RATE_ALL) return fail(429, 'rate');
+  let code;
+  try { code = validatePair(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await readBody(request, 256)))); } catch (e) { return fail(400, 'schema'); }
+  const pairing = await store.tryPairing(now); // counts the attempt; null when there is no valid code (expired, used, 3 tries)
+  const h = await pairHash(cfg, code);
+  if (!pairing || !sameHex(h, pairing.h) || !(await store.takePairing(h))) return fail(400, 'code');
+  if ((await store.listDevices()).length >= MAX_DEVICES) return fail(409, 'too_many_devices');
+  const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  await store.addDevice({ id: crypto.randomUUID(), h: await sha256Hex(utf8.encode(token)), name: pairing.name, created: now });
+  return json({ ok: true, t: token }, 200, { 'Set-Cookie': deviceCookie(token, await idleDays(store)) });
+}
+
 async function handleUser(request, url, user, store) {
   const { method } = request; const path = url.pathname;
-  if (method === 'GET') {
-    if (path === '/' || path === '/index.html') return respond(INDEX_HTML, 200, 'text/html; charset=utf-8');
-    if (path === '/app.js') return respond(APP_JS, 200, 'text/javascript; charset=utf-8');
-    if (path === '/app.css') return respond(APP_CSS, 200, 'text/css; charset=utf-8');
-    if (path === '/icon.svg') return respond(ICON_SVG, 200, 'image/svg+xml');
-    if (path === '/manifest.webmanifest') return respond(MANIFEST, 200, 'application/manifest+json');
-    if (path === '/api/lists') {
-      const state = await store.getState();
-      return json(pageView(state && state.snapshot, await store.listChanges()));
+  if (method === 'GET' && path === '/api/lists') {
+    const state = await store.getState();
+    const extra = {};
+    if (user.id) { // device: "last seen" at most once an hour, cookie renewed (sliding)
+      const now = Math.floor(Date.now() / 1000);
+      if (now - user.seen > 3600) await store.touchDevice(user.id, now);
+      extra['Set-Cookie'] = deviceCookie(user.token, user.idle);
     }
-    return fail(404, 'not_found');
+    return json(pageView(state && state.snapshot, await store.listChanges()), 200, extra);
   }
   if (method === 'POST' && path === '/api/check') {
     if (!sameOrigin(request, url)) return fail(403, 'origin');
     const now = Math.floor(Date.now() / 1000);
-    if ((await store.hit((await sha256Hex(utf8.encode(user.email))).slice(0, 16), now)) > RATE_PER_MINUTE) return fail(429, 'rate');
+    if ((await store.hit((await sha256Hex(utf8.encode(user.id || user.email))).slice(0, 16), now)) > RATE_PER_MINUTE) return fail(429, 'rate');
     let check;
     try { check = validateCheck(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await readBody(request, 1024)))); } catch (e) { return fail(400, 'schema'); }
     const state = await store.getState();
@@ -118,15 +201,27 @@ async function handleUser(request, url, user, store) {
     else await store.setChange(check.id, check.done, now);
     return json({ id: check.id, d: check.done, p: item.d !== check.done });
   }
-  return fail(405, 'method');
+  return fail(method === 'GET' ? 404 : 405, method === 'GET' ? 'not_found' : 'method');
 }
 
 export async function handle(request, env, { store = new D1Store(env.DB), fetcher = fetch } = {}) {
   const url = new URL(request.url);
   if (url.protocol !== 'https:') return fail(400, 'https');
   const cfg = config(env);
-  if (!cfg.team || !cfg.aud || !cfg.serviceId || !cfg.keyReq || !cfg.keyRes || cfg.keyReq === cfg.keyRes || !cfg.emails.length) {
-    return fail(503, 'not_configured');
+  if (!configured(cfg)) return fail(503, 'not_configured');
+  if (cfg.mode === 'device') {
+    try {
+      if (url.pathname.startsWith('/api/sync/')) return await handleSync(request, url, cfg, store);
+      const page = asset(request, url);
+      if (page) return page;
+      if (request.method === 'POST' && url.pathname === '/api/pair') return await handlePair(request, url, cfg, store);
+      if (!url.pathname.startsWith('/api/')) return fail(404, 'not_found');
+      const dev = await deviceOf(request, store, Math.floor(Date.now() / 1000));
+      if (!dev) return fail(401, 'pair');
+      return await handleUser(request, url, dev, store);
+    } catch (e) {
+      return fail(500, 'error');
+    }
   }
   let who;
   try { who = await identify(request, cfg, fetcher); } catch (e) { who = null; }
@@ -134,7 +229,7 @@ export async function handle(request, env, { store = new D1Store(env.DB), fetche
   try {
     if (url.pathname.startsWith('/api/sync/')) return who.kind === 'service' ? await handleSync(request, url, cfg, store) : fail(403, 'forbidden');
     if (who.kind !== 'user') return fail(403, 'forbidden');
-    return await handleUser(request, url, who, store);
+    return asset(request, url) || await handleUser(request, url, who, store);
   } catch (e) {
     return fail(500, 'error'); // never echo details
   }

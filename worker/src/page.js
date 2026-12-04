@@ -118,6 +118,16 @@ main{max-width:760px;margin:0 auto;padding:8px 12px}
 .seg button[aria-pressed="true"]{background:var(--fl-bg1);color:var(--fl-text);font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .close{margin-top:16px;width:100%;min-height:48px;border:0;border-radius:24px;background:var(--fl-grad);color:var(--fl-on-accent);font-weight:600;cursor:pointer}
 @media (min-width:700px){.tabs{justify-content:center}}
+.pair{max-width:420px;margin:24px auto;padding:24px 20px;text-align:center;background:var(--fl-bg1);border:1px solid var(--fl-line);border-radius:var(--fl-radius);box-shadow:var(--fl-glow)}
+.pair h2{margin:0 0 8px;font-size:20px}
+.pair p{margin:0 0 16px;color:var(--fl-text2);font-size:15px}
+.pair input{width:100%;max-width:260px;min-height:56px;padding:0 12px;border:2px solid var(--fl-line);border-radius:14px;background:var(--fl-bg2);color:var(--fl-text);font:600 28px/1 ui-monospace,Menlo,monospace;letter-spacing:.3em;text-align:center}
+.pair input:focus{outline:none;border-color:var(--fl-accent)}
+.pair .reload{display:block;width:100%;max-width:260px;margin:16px auto 0}
+.pair .err{color:var(--err);min-height:20px;margin:10px 0 0;font-size:14px}
+.pair .big{font:700 34px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.25em;margin:8px 0 16px;color:var(--fl-text)}
+.pair ol{text-align:left;color:var(--fl-text2);margin:0 0 12px;padding-left:22px;font-size:15px}
+.linkbtn{margin-top:14px;min-height:44px;border:0;background:transparent;color:var(--fl-accent);font-weight:600;cursor:pointer}
 `;
 
 export const APP_JS = `'use strict';
@@ -132,7 +142,12 @@ export const APP_JS = `'use strict';
     h: 'vor {n} Std.', day: 'vor {n} Tagen', offline: 'Keine Verbindung – zeige den letzten Stand.', login: 'Bitte neu anmelden',
     loginSub: 'Die Anmeldung ist abgelaufen.', loginBtn: 'Neu laden', err: 'Das hat nicht geklappt – bitte nochmals versuchen.', other: 'Sonstiges',
     design: 'Design', style: 'Stil', cc: 'Kategorie-Farben', ccN: { off: 'Aus', icon: 'Icon', card: 'Karte' }, hide: 'Erledigte ausblenden nach',
-    hideN: { 0: 'Sofort', 3: '3 s', 5: '5 s', 10: '10 s', '-1': 'Nie' }, ok: 'Fertig', saved: 'Gilt für dieses Gerät.' }
+    hideN: { 0: 'Sofort', 3: '3 s', 5: '5 s', 10: '10 s', '-1': 'Nie' }, ok: 'Fertig', saved: 'Gilt für dieses Gerät.',
+    pairT: 'Gerät koppeln', pairS: 'Gib den 6-stelligen Code ein. Du findest ihn in Home Assistant unter Family Listen → Handy koppeln.',
+    pairBtn: 'Koppeln', pairErr: 'Code falsch oder abgelaufen. Erzeuge in Home Assistant einen neuen.', pairRate: 'Zu viele Versuche – bitte kurz warten.',
+    pairFull: 'Schon zu viele Geräte gekoppelt. Entferne eines in Home Assistant.', iosT: 'Zuerst auf den Home-Bildschirm',
+    ios1: 'Tippe unten auf „Teilen“ → „Zum Home-Bildschirm“.', ios2: 'Öffne die neue App und gib diesen Code ein:',
+    iosHere: 'Nur hier im Browser verwenden' }
     : {
     title: 'Lists', refresh: 'Refresh', menu: 'Design & display', empty: 'Nothing left', emptySub: 'All done.', none: 'No lists yet',
     noneSub: 'As soon as Home Assistant sends the lists, they appear here.', done: 'Done', undo: 'Undo',
@@ -140,7 +155,12 @@ export const APP_JS = `'use strict';
     h: '{n} h ago', day: '{n} days ago', offline: 'No connection – showing the last state.', login: 'Please sign in again',
     loginSub: 'Your sign-in has expired.', loginBtn: 'Reload', err: 'That did not work – please try again.', other: 'Other',
     design: 'Design', style: 'Style', cc: 'Category colours', ccN: { off: 'Off', icon: 'Icon', card: 'Card' }, hide: 'Hide done items after',
-    hideN: { 0: 'At once', 3: '3 s', 5: '5 s', 10: '10 s', '-1': 'Never' }, ok: 'Done', saved: 'Applies to this device.' };
+    hideN: { 0: 'At once', 3: '3 s', 5: '5 s', 10: '10 s', '-1': 'Never' }, ok: 'Done', saved: 'Applies to this device.',
+    pairT: 'Pair this device', pairS: 'Enter the 6-digit code. You find it in Home Assistant under Family Lists → Pair phone.',
+    pairBtn: 'Pair', pairErr: 'Wrong or expired code. Make a new one in Home Assistant.', pairRate: 'Too many tries – please wait a moment.',
+    pairFull: 'Too many devices are paired. Remove one in Home Assistant.', iosT: 'First add it to the Home Screen',
+    ios1: 'Tap “Share” → “Add to Home Screen”.', ios2: 'Open the new app and enter this code:',
+    iosHere: 'Use only here in the browser' };
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const NS = 'http://www.w3.org/2000/svg';
@@ -148,8 +168,16 @@ export const APP_JS = `'use strict';
     const p = document.createElementNS(NS, 'path'); p.setAttribute('d', D.icons[name] || D.icons['mdi:tag-outline']); s.append(p); return s; };
   let data = null; let sel = null; let showDone = false; let loading = false; let offline = false; let loginNeeded = false; let toastTimer = 0;
   const fading = new Map(); // id -> timer: ticked off here, still visible until the delay is over
-  let prefs = {};
-  try { sel = localStorage.getItem('fl_sel'); prefs = JSON.parse(localStorage.getItem('fl_prefs') || '{}') || {}; } catch (e) { prefs = {}; }
+  let prefs = {}; let dev = ''; let pairNeeded = false; let pairMsg = ''; let iosCode = '';
+  try { sel = localStorage.getItem('fl_sel'); prefs = JSON.parse(localStorage.getItem('fl_prefs') || '{}') || {}; dev = localStorage.getItem('fl_dev') || ''; } catch (e) { prefs = {}; }
+  if (!/^[A-Za-z0-9_-]{43}$/.test(dev)) dev = '';
+  const setDev = (t) => { dev = t; try { if (t) localStorage.setItem('fl_dev', t); else localStorage.removeItem('fl_dev'); } catch (e) { /* private mode */ } };
+  const auth = () => (dev ? { 'X-FL-Device': dev } : {});
+  // QR code from Home Assistant: https://…/#pair=123456 – the fragment never goes to the server; removed from the address at once.
+  let qrCode = '';
+  { const m = /^#pair=(\d{6})$/.exec(location.hash); if (location.hash) history.replaceState(null, '', location.pathname); if (m) qrCode = m[1]; }
+  const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   const pick = (v, list, def) => (list.includes(v) ? v : def);
   const theme = () => pick(prefs.theme, D.themes, 'auto');
   const style = () => pick(prefs.style, D.styles, 'standard');
@@ -182,9 +210,10 @@ export const APP_JS = `'use strict';
     if (loading) return;
     loading = true; $('refresh').classList.add('busy');
     try {
-      const res = await fetch('/api/lists', { credentials: 'same-origin', redirect: 'manual', headers: { Accept: 'application/json' } });
-      if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) { loginNeeded = true; }
-      else if (res.ok) { data = await res.json(); offline = false; loginNeeded = false; applyTheme(); }
+      const res = await fetch('/api/lists', { credentials: 'same-origin', redirect: 'manual', headers: { Accept: 'application/json', ...auth() } });
+      if (res.status === 401 && (await res.json().catch(() => ({}))).error === 'pair') { setDev(''); pairNeeded = true; data = null; }
+      else if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) { loginNeeded = true; }
+      else if (res.ok) { data = await res.json(); offline = false; loginNeeded = false; pairNeeded = false; applyTheme(); }
       else offline = true;
     } catch (e) { offline = true; }
     loading = false; $('refresh').classList.remove('busy');
@@ -194,7 +223,8 @@ export const APP_JS = `'use strict';
   async function send(item, done) {
     try {
       const res = await fetch('/api/check', { method: 'POST', credentials: 'same-origin', redirect: 'manual',
-        headers: { 'Content-Type': 'application/json', 'X-FL-App': '1' }, body: JSON.stringify({ id: item.id, done }) });
+        headers: { 'Content-Type': 'application/json', 'X-FL-App': '1', ...auth() }, body: JSON.stringify({ id: item.id, done }) });
+      if (res.status === 401) { setDev(''); pairNeeded = true; }
       if (!res.ok) throw new Error(String(res.status));
       const r = await res.json(); item.d = r.d; item.p = r.p; return true;
     } catch (e) { return false; }
@@ -266,11 +296,42 @@ export const APP_JS = `'use strict';
   }
   function closeMenu() { $('sheet').hidden = true; $('sheet').replaceChildren(); $('menu').setAttribute('aria-expanded', 'false'); }
 
+  async function pair(code) {
+    pairMsg = '';
+    try {
+      const res = await fetch('/api/pair', { method: 'POST', credentials: 'same-origin', redirect: 'manual',
+        headers: { 'Content-Type': 'application/json', 'X-FL-App': '1' }, body: JSON.stringify({ code }) });
+      if (res.ok) { const r = await res.json(); setDev(r.t); pairNeeded = false; iosCode = ''; await load(); return; }
+      pairMsg = res.status === 429 ? T.pairRate : res.status === 409 ? T.pairFull : T.pairErr;
+    } catch (e) { pairMsg = T.offline; }
+    iosCode = ''; render();
+  }
+
+  function pairScreen(main) {
+    const box = el('div', 'pair');
+    if (iosCode) { // iPhone Safari: the Home Screen app has its own storage – pair there, not here
+      const ol = el('ol'); ol.append(el('li', null, T.ios1), el('li', null, T.ios2));
+      const here = el('button', 'linkbtn', T.iosHere); here.type = 'button'; here.addEventListener('click', () => pair(iosCode));
+      box.append(el('h2', null, T.iosT), ol, el('div', 'big', iosCode.slice(0, 3) + ' ' + iosCode.slice(3)), here);
+      main.append(box); return;
+    }
+    const inp = el('input'); inp.type = 'text'; inp.inputMode = 'numeric'; inp.autocomplete = 'one-time-code'; inp.maxLength = 6;
+    inp.setAttribute('aria-label', T.pairT); inp.placeholder = '000000';
+    const btn = el('button', 'reload', T.pairBtn); btn.type = 'button';
+    const go = () => { const c = inp.value.replace(/\D/g, ''); if (c.length === 6) { btn.disabled = true; pair(c); } };
+    inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); if (inp.value.length === 6) go(); });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    btn.addEventListener('click', go);
+    box.append(el('h2', null, T.pairT), el('p', null, T.pairS), inp, btn, el('p', 'err', pairMsg));
+    main.append(box); requestAnimationFrame(() => inp.focus());
+  }
+
   function render() {
     const tabs = $('tabs'); const main = $('main'); const stamp = $('stamp');
     tabs.replaceChildren(); main.replaceChildren();
     stamp.className = 'stamp' + (offline ? ' err' : '');
     stamp.textContent = offline ? T.offline : (data && data.at ? T.stamp + ': ' + ago(data.at) : '');
+    if (pairNeeded) { stamp.textContent = ''; pairScreen(main); return; }
     if (loginNeeded) {
       const box = el('div', 'empty'); box.append(el('b', null, T.login), el('span', null, T.loginSub));
       const btn = el('button', 'reload', T.loginBtn); btn.type = 'button'; btn.addEventListener('click', () => location.reload());
@@ -317,10 +378,12 @@ export const APP_JS = `'use strict';
   $('menu').addEventListener('click', openMenu);
   $('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) closeMenu(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('sheet').hidden) closeMenu(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
-  setInterval(() => { if (!document.hidden && !fading.size) load(); }, 30000);
-  setInterval(() => { if (data && !document.hidden && !fading.size) render(); }, 60000);
-  load();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !pairNeeded) load(); });
+  setInterval(() => { if (!document.hidden && !fading.size && !pairNeeded) load(); }, 30000);
+  setInterval(() => { if (data && !document.hidden && !fading.size && !pairNeeded) render(); }, 60000);
+  if (qrCode && isIos && !standalone) { iosCode = qrCode; pairNeeded = true; render(); }
+  else if (qrCode) pair(qrCode);
+  else load();
 })();
 `;
 

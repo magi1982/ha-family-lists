@@ -5,6 +5,11 @@ export const MAX_BODY = 1024 * 1024;
 export const MAX_LISTS = 50;
 export const MAX_ITEMS = 500;
 export const MAX_CATS = 21;
+export const PAIR_TRIES = 3;
+export const PAIR_TTL = 900; // a code from Home Assistant is valid 10 min; 15 min is the hard upper limit
+export const IDLE_CHOICES = [0, 7, 30, 90, 180, 365];
+export const MAX_DEVICES = 20;
+const DEVICE_NAME = /^[^\u0000-\u001f\u007f<>"'`\\]{1,40}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const CAT = /^[a-z0-9_]{1,24}$/;
 const KB = /^[a-z_]{0,24}$/;
@@ -140,11 +145,54 @@ export class D1Store {
       .bind(key, win).first();
     return row ? row.n : 1;
   }
+
+  // ---- devices (sign-in with a one-time code)
+  async setPairing(p) {
+    if (!p) { await this.db.prepare('DELETE FROM pairing WHERE k = 1').run(); return; }
+    await this.db.prepare('INSERT INTO pairing (k, h, exp, tries, name) VALUES (1, ?1, ?2, 0, ?3) ON CONFLICT(k) DO UPDATE SET h = ?1, exp = ?2, tries = 0, name = ?3')
+      .bind(p.h, p.exp, p.name).run();
+  }
+
+  /** Counts one attempt (max. PAIR_TRIES, only while valid) and returns the pairing, or null. Atomic. */
+  async tryPairing(now) {
+    const row = await this.db.prepare('UPDATE pairing SET tries = tries + 1 WHERE k = 1 AND tries < ?1 AND exp > ?2 RETURNING h, name')
+      .bind(PAIR_TRIES, now).first();
+    return row || null;
+  }
+
+  /** Uses the code up. true only for the first caller. */
+  async takePairing(h) {
+    const res = await this.db.prepare('DELETE FROM pairing WHERE k = 1 AND h = ?1').bind(h).run();
+    return !!(res && res.meta && res.meta.changes === 1);
+  }
+
+  async listDevices() {
+    const { results } = await this.db.prepare('SELECT id, name, created, seen FROM devices ORDER BY created LIMIT 100').all();
+    return results || [];
+  }
+
+  async addDevice(d) {
+    await this.db.prepare('INSERT INTO devices (id, h, name, created, seen) VALUES (?1, ?2, ?3, ?4, ?4)').bind(d.id, d.h, d.name, d.created).run();
+  }
+
+  async deviceByHash(h) { return (await this.db.prepare('SELECT id, name, created, seen FROM devices WHERE h = ?1').bind(h).first()) || null; }
+
+  async touchDevice(id, seen) { await this.db.prepare('UPDATE devices SET seen = ?2 WHERE id = ?1').bind(id, seen).run(); }
+
+  async removeDevices(ids) {
+    if (ids === 'all') { await this.db.prepare('DELETE FROM devices').run(); return; }
+    if (!ids.length) return;
+    await this.db.batch(ids.map((id) => this.db.prepare('DELETE FROM devices WHERE id = ?1').bind(id)));
+  }
+
+  async getConf(k) { const row = await this.db.prepare('SELECT v FROM conf WHERE k = ?1').bind(k).first(); return row ? row.v : null; }
+
+  async setConf(k, v) { await this.db.prepare('INSERT INTO conf (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = ?2').bind(k, String(v)).run(); }
 }
 
 /** Same interface in memory (tests). */
 export class MemoryStore {
-  constructor() { this.state = null; this.changes = new Map(); this.nonces = new Map(); this.rate = new Map(); }
+  constructor() { this.state = null; this.changes = new Map(); this.nonces = new Map(); this.rate = new Map(); this.pairing = null; this.devices = new Map(); this.conf = new Map(); }
 
   async getState() { return this.state ? JSON.parse(JSON.stringify(this.state)) : null; }
 
@@ -167,4 +215,44 @@ export class MemoryStore {
     this.rate.set(k, (this.rate.get(k) || 0) + 1);
     return this.rate.get(k);
   }
+
+  async setPairing(p) { this.pairing = p ? { ...p, tries: 0 } : null; }
+
+  async tryPairing(now) {
+    const p = this.pairing;
+    if (!p || p.tries >= PAIR_TRIES || p.exp <= now) return null;
+    p.tries += 1; return { h: p.h, name: p.name };
+  }
+
+  async takePairing(h) { if (this.pairing && this.pairing.h === h) { this.pairing = null; return true; } return false; }
+
+  async listDevices() { return [...this.devices.values()].map(({ id, name, created, seen }) => ({ id, name, created, seen })); }
+
+  async addDevice(d) { this.devices.set(d.id, { ...d, seen: d.created }); }
+
+  async deviceByHash(h) { const d = [...this.devices.values()].find((x) => x.h === h); return d ? { id: d.id, name: d.name, created: d.created, seen: d.seen } : null; }
+
+  async touchDevice(id, seen) { const d = this.devices.get(id); if (d) d.seen = seen; }
+
+  async removeDevices(ids) { if (ids === 'all') this.devices.clear(); else ids.forEach((id) => this.devices.delete(id)); }
+
+  async getConf(k) { return this.conf.has(k) ? this.conf.get(k) : null; }
+
+  async setConf(k, v) { this.conf.set(k, String(v)); }
+}
+
+/** PUT /api/sync/auth from Home Assistant: {v, idle, pair: null | {h, exp, name}, remove: [ids] | 'all'}. */
+export function validateAuth(data, now) {
+  if (!exactKeys(data, ['v', 'idle', 'pair', 'remove']) || data.v !== 1 || !IDLE_CHOICES.includes(data.idle)) throw new Error('schema');
+  const p = data.pair;
+  if (p !== null && (!exactKeys(p, ['h', 'exp', 'name']) || !/^[0-9a-f]{64}$/.test(p.h) || !Number.isInteger(p.exp)
+    || p.exp <= now || p.exp > now + PAIR_TTL || typeof p.name !== 'string' || !DEVICE_NAME.test(p.name))) throw new Error('schema');
+  const r = data.remove;
+  if (r !== 'all' && (!Array.isArray(r) || r.length > 100 || !r.every((id) => typeof id === 'string' && UUID.test(id)))) throw new Error('schema');
+  return { idle: data.idle, pair: p && { h: p.h, exp: p.exp, name: p.name }, remove: r };
+}
+
+export function validatePair(data) {
+  if (!exactKeys(data, ['code']) || typeof data.code !== 'string' || !/^\d{6}$/.test(data.code)) throw new Error('schema');
+  return data.code;
 }

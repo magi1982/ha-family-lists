@@ -39,7 +39,8 @@ def test_clean_rejects_unknown_lists_modes_and_sizes():
 
 def test_display_settings_are_checked():
     assert S.display({}) == S.DISPLAY_DEFAULTS
-    good = {"store_order": False, "theme": "planer", "style": "glass", "category_colors": "card", "hide_done_after": -1}
+    good = {"store_order": False, "theme": "planer", "style": "glass", "category_colors": "card", "hide_done_after": -1,
+            "device_idle": 30}
     assert S.display(good) == good
     bad = {"store_order": "yes", "theme": "evil", "style": "<b>", "category_colors": "x", "hide_done_after": True}
     assert S.display(bad) == S.DISPLAY_DEFAULTS

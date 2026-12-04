@@ -322,6 +322,11 @@ const MAX_BODY = 1024 * 1024;
 const MAX_LISTS = 50;
 const MAX_ITEMS = 500;
 const MAX_CATS = 21;
+const PAIR_TRIES = 3;
+const PAIR_TTL = 900; // a code from Home Assistant is valid 10 min; 15 min is the hard upper limit
+const IDLE_CHOICES = [0, 7, 30, 90, 180, 365];
+const MAX_DEVICES = 20;
+const DEVICE_NAME = /^[^\u0000-\u001f\u007f<>"'`\\]{1,40}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const CAT = /^[a-z0-9_]{1,24}$/;
 const KB = /^[a-z_]{0,24}$/;
@@ -457,11 +462,54 @@ class D1Store {
       .bind(key, win).first();
     return row ? row.n : 1;
   }
+
+  // ---- devices (sign-in with a one-time code)
+  async setPairing(p) {
+    if (!p) { await this.db.prepare('DELETE FROM pairing WHERE k = 1').run(); return; }
+    await this.db.prepare('INSERT INTO pairing (k, h, exp, tries, name) VALUES (1, ?1, ?2, 0, ?3) ON CONFLICT(k) DO UPDATE SET h = ?1, exp = ?2, tries = 0, name = ?3')
+      .bind(p.h, p.exp, p.name).run();
+  }
+
+  /** Counts one attempt (max. PAIR_TRIES, only while valid) and returns the pairing, or null. Atomic. */
+  async tryPairing(now) {
+    const row = await this.db.prepare('UPDATE pairing SET tries = tries + 1 WHERE k = 1 AND tries < ?1 AND exp > ?2 RETURNING h, name')
+      .bind(PAIR_TRIES, now).first();
+    return row || null;
+  }
+
+  /** Uses the code up. true only for the first caller. */
+  async takePairing(h) {
+    const res = await this.db.prepare('DELETE FROM pairing WHERE k = 1 AND h = ?1').bind(h).run();
+    return !!(res && res.meta && res.meta.changes === 1);
+  }
+
+  async listDevices() {
+    const { results } = await this.db.prepare('SELECT id, name, created, seen FROM devices ORDER BY created LIMIT 100').all();
+    return results || [];
+  }
+
+  async addDevice(d) {
+    await this.db.prepare('INSERT INTO devices (id, h, name, created, seen) VALUES (?1, ?2, ?3, ?4, ?4)').bind(d.id, d.h, d.name, d.created).run();
+  }
+
+  async deviceByHash(h) { return (await this.db.prepare('SELECT id, name, created, seen FROM devices WHERE h = ?1').bind(h).first()) || null; }
+
+  async touchDevice(id, seen) { await this.db.prepare('UPDATE devices SET seen = ?2 WHERE id = ?1').bind(id, seen).run(); }
+
+  async removeDevices(ids) {
+    if (ids === 'all') { await this.db.prepare('DELETE FROM devices').run(); return; }
+    if (!ids.length) return;
+    await this.db.batch(ids.map((id) => this.db.prepare('DELETE FROM devices WHERE id = ?1').bind(id)));
+  }
+
+  async getConf(k) { const row = await this.db.prepare('SELECT v FROM conf WHERE k = ?1').bind(k).first(); return row ? row.v : null; }
+
+  async setConf(k, v) { await this.db.prepare('INSERT INTO conf (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = ?2').bind(k, String(v)).run(); }
 }
 
 /** Same interface in memory (tests). */
 class MemoryStore {
-  constructor() { this.state = null; this.changes = new Map(); this.nonces = new Map(); this.rate = new Map(); }
+  constructor() { this.state = null; this.changes = new Map(); this.nonces = new Map(); this.rate = new Map(); this.pairing = null; this.devices = new Map(); this.conf = new Map(); }
 
   async getState() { return this.state ? JSON.parse(JSON.stringify(this.state)) : null; }
 
@@ -484,6 +532,46 @@ class MemoryStore {
     this.rate.set(k, (this.rate.get(k) || 0) + 1);
     return this.rate.get(k);
   }
+
+  async setPairing(p) { this.pairing = p ? { ...p, tries: 0 } : null; }
+
+  async tryPairing(now) {
+    const p = this.pairing;
+    if (!p || p.tries >= PAIR_TRIES || p.exp <= now) return null;
+    p.tries += 1; return { h: p.h, name: p.name };
+  }
+
+  async takePairing(h) { if (this.pairing && this.pairing.h === h) { this.pairing = null; return true; } return false; }
+
+  async listDevices() { return [...this.devices.values()].map(({ id, name, created, seen }) => ({ id, name, created, seen })); }
+
+  async addDevice(d) { this.devices.set(d.id, { ...d, seen: d.created }); }
+
+  async deviceByHash(h) { const d = [...this.devices.values()].find((x) => x.h === h); return d ? { id: d.id, name: d.name, created: d.created, seen: d.seen } : null; }
+
+  async touchDevice(id, seen) { const d = this.devices.get(id); if (d) d.seen = seen; }
+
+  async removeDevices(ids) { if (ids === 'all') this.devices.clear(); else ids.forEach((id) => this.devices.delete(id)); }
+
+  async getConf(k) { return this.conf.has(k) ? this.conf.get(k) : null; }
+
+  async setConf(k, v) { this.conf.set(k, String(v)); }
+}
+
+/** PUT /api/sync/auth from Home Assistant: {v, idle, pair: null | {h, exp, name}, remove: [ids] | 'all'}. */
+function validateAuth(data, now) {
+  if (!exactKeys(data, ['v', 'idle', 'pair', 'remove']) || data.v !== 1 || !IDLE_CHOICES.includes(data.idle)) throw new Error('schema');
+  const p = data.pair;
+  if (p !== null && (!exactKeys(p, ['h', 'exp', 'name']) || !/^[0-9a-f]{64}$/.test(p.h) || !Number.isInteger(p.exp)
+    || p.exp <= now || p.exp > now + PAIR_TTL || typeof p.name !== 'string' || !DEVICE_NAME.test(p.name))) throw new Error('schema');
+  const r = data.remove;
+  if (r !== 'all' && (!Array.isArray(r) || r.length > 100 || !r.every((id) => typeof id === 'string' && UUID.test(id)))) throw new Error('schema');
+  return { idle: data.idle, pair: p && { h: p.h, exp: p.exp, name: p.name }, remove: r };
+}
+
+function validatePair(data) {
+  if (!exactKeys(data, ['code']) || typeof data.code !== 'string' || !/^\d{6}$/.test(data.code)) throw new Error('schema');
+  return data.code;
 }
 
 // ---- page.js
@@ -606,6 +694,16 @@ main{max-width:760px;margin:0 auto;padding:8px 12px}
 .seg button[aria-pressed="true"]{background:var(--fl-bg1);color:var(--fl-text);font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .close{margin-top:16px;width:100%;min-height:48px;border:0;border-radius:24px;background:var(--fl-grad);color:var(--fl-on-accent);font-weight:600;cursor:pointer}
 @media (min-width:700px){.tabs{justify-content:center}}
+.pair{max-width:420px;margin:24px auto;padding:24px 20px;text-align:center;background:var(--fl-bg1);border:1px solid var(--fl-line);border-radius:var(--fl-radius);box-shadow:var(--fl-glow)}
+.pair h2{margin:0 0 8px;font-size:20px}
+.pair p{margin:0 0 16px;color:var(--fl-text2);font-size:15px}
+.pair input{width:100%;max-width:260px;min-height:56px;padding:0 12px;border:2px solid var(--fl-line);border-radius:14px;background:var(--fl-bg2);color:var(--fl-text);font:600 28px/1 ui-monospace,Menlo,monospace;letter-spacing:.3em;text-align:center}
+.pair input:focus{outline:none;border-color:var(--fl-accent)}
+.pair .reload{display:block;width:100%;max-width:260px;margin:16px auto 0}
+.pair .err{color:var(--err);min-height:20px;margin:10px 0 0;font-size:14px}
+.pair .big{font:700 34px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.25em;margin:8px 0 16px;color:var(--fl-text)}
+.pair ol{text-align:left;color:var(--fl-text2);margin:0 0 12px;padding-left:22px;font-size:15px}
+.linkbtn{margin-top:14px;min-height:44px;border:0;background:transparent;color:var(--fl-accent);font-weight:600;cursor:pointer}
 `;
 
 const APP_JS = `'use strict';
@@ -620,7 +718,12 @@ const APP_JS = `'use strict';
     h: 'vor {n} Std.', day: 'vor {n} Tagen', offline: 'Keine Verbindung – zeige den letzten Stand.', login: 'Bitte neu anmelden',
     loginSub: 'Die Anmeldung ist abgelaufen.', loginBtn: 'Neu laden', err: 'Das hat nicht geklappt – bitte nochmals versuchen.', other: 'Sonstiges',
     design: 'Design', style: 'Stil', cc: 'Kategorie-Farben', ccN: { off: 'Aus', icon: 'Icon', card: 'Karte' }, hide: 'Erledigte ausblenden nach',
-    hideN: { 0: 'Sofort', 3: '3 s', 5: '5 s', 10: '10 s', '-1': 'Nie' }, ok: 'Fertig', saved: 'Gilt für dieses Gerät.' }
+    hideN: { 0: 'Sofort', 3: '3 s', 5: '5 s', 10: '10 s', '-1': 'Nie' }, ok: 'Fertig', saved: 'Gilt für dieses Gerät.',
+    pairT: 'Gerät koppeln', pairS: 'Gib den 6-stelligen Code ein. Du findest ihn in Home Assistant unter Family Listen → Handy koppeln.',
+    pairBtn: 'Koppeln', pairErr: 'Code falsch oder abgelaufen. Erzeuge in Home Assistant einen neuen.', pairRate: 'Zu viele Versuche – bitte kurz warten.',
+    pairFull: 'Schon zu viele Geräte gekoppelt. Entferne eines in Home Assistant.', iosT: 'Zuerst auf den Home-Bildschirm',
+    ios1: 'Tippe unten auf „Teilen“ → „Zum Home-Bildschirm“.', ios2: 'Öffne die neue App und gib diesen Code ein:',
+    iosHere: 'Nur hier im Browser verwenden' }
     : {
     title: 'Lists', refresh: 'Refresh', menu: 'Design & display', empty: 'Nothing left', emptySub: 'All done.', none: 'No lists yet',
     noneSub: 'As soon as Home Assistant sends the lists, they appear here.', done: 'Done', undo: 'Undo',
@@ -628,7 +731,12 @@ const APP_JS = `'use strict';
     h: '{n} h ago', day: '{n} days ago', offline: 'No connection – showing the last state.', login: 'Please sign in again',
     loginSub: 'Your sign-in has expired.', loginBtn: 'Reload', err: 'That did not work – please try again.', other: 'Other',
     design: 'Design', style: 'Style', cc: 'Category colours', ccN: { off: 'Off', icon: 'Icon', card: 'Card' }, hide: 'Hide done items after',
-    hideN: { 0: 'At once', 3: '3 s', 5: '5 s', 10: '10 s', '-1': 'Never' }, ok: 'Done', saved: 'Applies to this device.' };
+    hideN: { 0: 'At once', 3: '3 s', 5: '5 s', 10: '10 s', '-1': 'Never' }, ok: 'Done', saved: 'Applies to this device.',
+    pairT: 'Pair this device', pairS: 'Enter the 6-digit code. You find it in Home Assistant under Family Lists → Pair phone.',
+    pairBtn: 'Pair', pairErr: 'Wrong or expired code. Make a new one in Home Assistant.', pairRate: 'Too many tries – please wait a moment.',
+    pairFull: 'Too many devices are paired. Remove one in Home Assistant.', iosT: 'First add it to the Home Screen',
+    ios1: 'Tap “Share” → “Add to Home Screen”.', ios2: 'Open the new app and enter this code:',
+    iosHere: 'Use only here in the browser' };
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const NS = 'http://www.w3.org/2000/svg';
@@ -636,8 +744,16 @@ const APP_JS = `'use strict';
     const p = document.createElementNS(NS, 'path'); p.setAttribute('d', D.icons[name] || D.icons['mdi:tag-outline']); s.append(p); return s; };
   let data = null; let sel = null; let showDone = false; let loading = false; let offline = false; let loginNeeded = false; let toastTimer = 0;
   const fading = new Map(); // id -> timer: ticked off here, still visible until the delay is over
-  let prefs = {};
-  try { sel = localStorage.getItem('fl_sel'); prefs = JSON.parse(localStorage.getItem('fl_prefs') || '{}') || {}; } catch (e) { prefs = {}; }
+  let prefs = {}; let dev = ''; let pairNeeded = false; let pairMsg = ''; let iosCode = '';
+  try { sel = localStorage.getItem('fl_sel'); prefs = JSON.parse(localStorage.getItem('fl_prefs') || '{}') || {}; dev = localStorage.getItem('fl_dev') || ''; } catch (e) { prefs = {}; }
+  if (!/^[A-Za-z0-9_-]{43}$/.test(dev)) dev = '';
+  const setDev = (t) => { dev = t; try { if (t) localStorage.setItem('fl_dev', t); else localStorage.removeItem('fl_dev'); } catch (e) { /* private mode */ } };
+  const auth = () => (dev ? { 'X-FL-Device': dev } : {});
+  // QR code from Home Assistant: https://…/#pair=123456 – the fragment never goes to the server; removed from the address at once.
+  let qrCode = '';
+  { const m = /^#pair=(\d{6})$/.exec(location.hash); if (location.hash) history.replaceState(null, '', location.pathname); if (m) qrCode = m[1]; }
+  const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   const pick = (v, list, def) => (list.includes(v) ? v : def);
   const theme = () => pick(prefs.theme, D.themes, 'auto');
   const style = () => pick(prefs.style, D.styles, 'standard');
@@ -670,9 +786,10 @@ const APP_JS = `'use strict';
     if (loading) return;
     loading = true; $('refresh').classList.add('busy');
     try {
-      const res = await fetch('/api/lists', { credentials: 'same-origin', redirect: 'manual', headers: { Accept: 'application/json' } });
-      if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) { loginNeeded = true; }
-      else if (res.ok) { data = await res.json(); offline = false; loginNeeded = false; applyTheme(); }
+      const res = await fetch('/api/lists', { credentials: 'same-origin', redirect: 'manual', headers: { Accept: 'application/json', ...auth() } });
+      if (res.status === 401 && (await res.json().catch(() => ({}))).error === 'pair') { setDev(''); pairNeeded = true; data = null; }
+      else if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) { loginNeeded = true; }
+      else if (res.ok) { data = await res.json(); offline = false; loginNeeded = false; pairNeeded = false; applyTheme(); }
       else offline = true;
     } catch (e) { offline = true; }
     loading = false; $('refresh').classList.remove('busy');
@@ -682,7 +799,8 @@ const APP_JS = `'use strict';
   async function send(item, done) {
     try {
       const res = await fetch('/api/check', { method: 'POST', credentials: 'same-origin', redirect: 'manual',
-        headers: { 'Content-Type': 'application/json', 'X-FL-App': '1' }, body: JSON.stringify({ id: item.id, done }) });
+        headers: { 'Content-Type': 'application/json', 'X-FL-App': '1', ...auth() }, body: JSON.stringify({ id: item.id, done }) });
+      if (res.status === 401) { setDev(''); pairNeeded = true; }
       if (!res.ok) throw new Error(String(res.status));
       const r = await res.json(); item.d = r.d; item.p = r.p; return true;
     } catch (e) { return false; }
@@ -754,11 +872,42 @@ const APP_JS = `'use strict';
   }
   function closeMenu() { $('sheet').hidden = true; $('sheet').replaceChildren(); $('menu').setAttribute('aria-expanded', 'false'); }
 
+  async function pair(code) {
+    pairMsg = '';
+    try {
+      const res = await fetch('/api/pair', { method: 'POST', credentials: 'same-origin', redirect: 'manual',
+        headers: { 'Content-Type': 'application/json', 'X-FL-App': '1' }, body: JSON.stringify({ code }) });
+      if (res.ok) { const r = await res.json(); setDev(r.t); pairNeeded = false; iosCode = ''; await load(); return; }
+      pairMsg = res.status === 429 ? T.pairRate : res.status === 409 ? T.pairFull : T.pairErr;
+    } catch (e) { pairMsg = T.offline; }
+    iosCode = ''; render();
+  }
+
+  function pairScreen(main) {
+    const box = el('div', 'pair');
+    if (iosCode) { // iPhone Safari: the Home Screen app has its own storage – pair there, not here
+      const ol = el('ol'); ol.append(el('li', null, T.ios1), el('li', null, T.ios2));
+      const here = el('button', 'linkbtn', T.iosHere); here.type = 'button'; here.addEventListener('click', () => pair(iosCode));
+      box.append(el('h2', null, T.iosT), ol, el('div', 'big', iosCode.slice(0, 3) + ' ' + iosCode.slice(3)), here);
+      main.append(box); return;
+    }
+    const inp = el('input'); inp.type = 'text'; inp.inputMode = 'numeric'; inp.autocomplete = 'one-time-code'; inp.maxLength = 6;
+    inp.setAttribute('aria-label', T.pairT); inp.placeholder = '000000';
+    const btn = el('button', 'reload', T.pairBtn); btn.type = 'button';
+    const go = () => { const c = inp.value.replace(/\D/g, ''); if (c.length === 6) { btn.disabled = true; pair(c); } };
+    inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); if (inp.value.length === 6) go(); });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    btn.addEventListener('click', go);
+    box.append(el('h2', null, T.pairT), el('p', null, T.pairS), inp, btn, el('p', 'err', pairMsg));
+    main.append(box); requestAnimationFrame(() => inp.focus());
+  }
+
   function render() {
     const tabs = $('tabs'); const main = $('main'); const stamp = $('stamp');
     tabs.replaceChildren(); main.replaceChildren();
     stamp.className = 'stamp' + (offline ? ' err' : '');
     stamp.textContent = offline ? T.offline : (data && data.at ? T.stamp + ': ' + ago(data.at) : '');
+    if (pairNeeded) { stamp.textContent = ''; pairScreen(main); return; }
     if (loginNeeded) {
       const box = el('div', 'empty'); box.append(el('b', null, T.login), el('span', null, T.loginSub));
       const btn = el('button', 'reload', T.loginBtn); btn.type = 'button'; btn.addEventListener('click', () => location.reload());
@@ -805,10 +954,12 @@ const APP_JS = `'use strict';
   $('menu').addEventListener('click', openMenu);
   $('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) closeMenu(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('sheet').hidden) closeMenu(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
-  setInterval(() => { if (!document.hidden && !fading.size) load(); }, 30000);
-  setInterval(() => { if (data && !document.hidden && !fading.size) render(); }, 60000);
-  load();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !pairNeeded) load(); });
+  setInterval(() => { if (!document.hidden && !fading.size && !pairNeeded) load(); }, 30000);
+  setInterval(() => { if (data && !document.hidden && !fading.size && !pairNeeded) render(); }, 60000);
+  if (qrCode && isIos && !standalone) { iosCode = qrCode; pairNeeded = true; render(); }
+  else if (qrCode) pair(qrCode);
+  else load();
 })();
 `;
 
@@ -821,17 +972,26 @@ const MANIFEST = JSON.stringify({
 });
 
 // ---- index.js
-// Family Lists – Cloudflare Worker.
+// Family Lists – Cloudflare Worker (also runs as Cloudflare Pages _worker.js).
 //
-//  Browser (behind Cloudflare Access, allowed e-mail only)      Home Assistant (Access service token + HMAC)
-//    GET  /                 page                                  PUT /api/sync/lists    snapshot of the lists
-//    GET  /api/lists        lists with pending ticks              GET /api/sync/changes  ticks not yet taken over
+//  Browser                                                    Home Assistant (HMAC A/B, + Access service token in Access mode)
+//    GET  /                 page (code only, no data)            PUT /api/sync/lists    snapshot of the lists
+//    POST /api/pair         one-time code -> device key          GET /api/sync/changes  ticks not yet taken over
+//    GET  /api/lists        lists with pending ticks             PUT /api/sync/auth     pairing code, remove devices, list devices
 //    POST /api/check        tick / untick one item
+//
+// Sign-in: "device" mode (default) – a phone is paired once with a 6-digit code made in Home Assistant (single use,
+// 10 min, 3 tries) and then carries a random 256-bit device key. "access" mode – Cloudflare Access in front (set ACCESS_AUD).
 //
 // The Worker never contacts Home Assistant. It only stores what Home Assistant sends and the ticks from the page.
 
 
 const RATE_PER_MINUTE = 120;
+const PAIR_RATE_IP = 10; // code attempts per minute and address – the 3 tries per code are the real limit
+const PAIR_RATE_ALL = 30;
+const COOKIE = '__Host-fl';
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+const DEFAULT_IDLE = 90;
 const utf8 = new TextEncoder();
 
 const BASE_HEADERS = {
@@ -863,8 +1023,46 @@ async function readBody(request, max) {
 
 function config(env) {
   const emails = String(env.ALLOWED_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-  return { team: env.ACCESS_TEAM_DOMAIN, aud: env.ACCESS_AUD, emails, serviceId: env.SERVICE_TOKEN_CLIENT_ID,
-    keyReq: env.KEY_REQUEST, keyRes: env.KEY_RESPONSE };
+  return { mode: env.ACCESS_AUD ? 'access' : 'device', team: env.ACCESS_TEAM_DOMAIN, aud: env.ACCESS_AUD, emails,
+    serviceId: env.SERVICE_TOKEN_CLIENT_ID, keyReq: env.KEY_REQUEST, keyRes: env.KEY_RESPONSE };
+}
+
+function configured(cfg) {
+  if (!cfg.keyReq || !cfg.keyRes || cfg.keyReq === cfg.keyRes) return false;
+  return cfg.mode === 'device' || !!(cfg.team && cfg.aud && cfg.serviceId && cfg.emails.length);
+}
+
+const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const pairHash = (cfg, code) => hmacHex(cfg.keyReq, `FL1-PAIR\n${code}`);
+const sameHex = (a, b) => { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i += 1) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
+
+function cookieOf(request) {
+  for (const part of (request.headers.get('cookie') || '').split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === COOKIE) return v.join('=');
+  }
+  return '';
+}
+
+async function idleDays(store) {
+  const raw = await store.getConf('idle');
+  return raw !== null && IDLE_CHOICES.includes(Number(raw)) ? Number(raw) : DEFAULT_IDLE;
+}
+
+function deviceCookie(token, idle) {
+  const age = idle ? idle * 86400 : 400 * 86400; // browsers keep cookies at most 400 days; renewed on every visit
+  return `${COOKIE}=${token}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Strict`;
+}
+
+/** Device mode: the key from the X-FL-Device header (app storage) or the cookie. Expired devices are removed. */
+async function deviceOf(request, store, now) {
+  const token = request.headers.get('x-fl-device') || cookieOf(request);
+  if (!TOKEN.test(token)) return null;
+  const dev = await store.deviceByHash(await sha256Hex(utf8.encode(token)));
+  if (!dev) return null;
+  const idle = await idleDays(store);
+  if (idle && dev.seen < now - idle * 86400) { await store.removeDevices([dev.id]); return null; }
+  return { kind: 'user', id: dev.id, token, seen: dev.seen, idle };
 }
 
 async function identify(request, cfg, fetcher) {
@@ -878,7 +1076,8 @@ async function identify(request, cfg, fetcher) {
 async function handleSync(request, url, cfg, store) {
   const method = request.method;
   const path = url.pathname;
-  if (!((method === 'PUT' && path === '/api/sync/lists') || (method === 'GET' && path === '/api/sync/changes'))) return fail(404, 'not_found');
+  const authPath = method === 'PUT' && path === '/api/sync/auth' && cfg.mode === 'device';
+  if (!((method === 'PUT' && path === '/api/sync/lists') || (method === 'GET' && path === '/api/sync/changes') || authPath)) return fail(404, 'not_found');
   if (url.search) return fail(400, 'query');
   let body;
   try { body = method === 'PUT' ? await readBody(request, MAX_BODY) : new Uint8Array(0); } catch (e) { return fail(413, 'too_large'); }
@@ -887,7 +1086,15 @@ async function handleSync(request, url, cfg, store) {
   if (!(await store.useNonce(sig.nonce, Math.floor(Date.now() / 1000)))) return fail(401, 'replay');
 
   let answer;
-  if (method === 'PUT') {
+  if (authPath) {
+    const now = Math.floor(Date.now() / 1000);
+    let auth;
+    try { auth = validateAuth(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)), now); } catch (e) { return fail(400, 'schema'); }
+    await store.setConf('idle', auth.idle);
+    await store.removeDevices(auth.remove);
+    if (auth.pair) await store.setPairing(auth.pair);
+    answer = { v: 1, devices: await store.listDevices() };
+  } else if (method === 'PUT') {
     let snapshot;
     try { snapshot = validateSnapshot(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body))); } catch (e) { return fail(400, 'schema'); }
     const prev = await store.getState();
@@ -911,24 +1118,51 @@ function sameOrigin(request, url) {
     && (request.headers.get('content-type') || '').split(';')[0].trim() === 'application/json';
 }
 
+/** Page code and icons: the same for everyone, contain no data. */
+function asset(request, url) {
+  if (request.method !== 'GET') return null;
+  const path = url.pathname;
+  if (path === '/' || path === '/index.html') return respond(INDEX_HTML, 200, 'text/html; charset=utf-8');
+  if (path === '/app.js') return respond(APP_JS, 200, 'text/javascript; charset=utf-8');
+  if (path === '/app.css') return respond(APP_CSS, 200, 'text/css; charset=utf-8');
+  if (path === '/icon.svg') return respond(ICON_SVG, 200, 'image/svg+xml');
+  if (path === '/manifest.webmanifest') return respond(MANIFEST, 200, 'application/manifest+json');
+  return null;
+}
+
+async function handlePair(request, url, cfg, store) {
+  if (!sameOrigin(request, url)) return fail(403, 'origin');
+  const now = Math.floor(Date.now() / 1000);
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  if ((await store.hit(`p${(await sha256Hex(utf8.encode(ip))).slice(0, 16)}`, now)) > PAIR_RATE_IP
+    || (await store.hit('pair', now)) > PAIR_RATE_ALL) return fail(429, 'rate');
+  let code;
+  try { code = validatePair(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await readBody(request, 256)))); } catch (e) { return fail(400, 'schema'); }
+  const pairing = await store.tryPairing(now); // counts the attempt; null when there is no valid code (expired, used, 3 tries)
+  const h = await pairHash(cfg, code);
+  if (!pairing || !sameHex(h, pairing.h) || !(await store.takePairing(h))) return fail(400, 'code');
+  if ((await store.listDevices()).length >= MAX_DEVICES) return fail(409, 'too_many_devices');
+  const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  await store.addDevice({ id: crypto.randomUUID(), h: await sha256Hex(utf8.encode(token)), name: pairing.name, created: now });
+  return json({ ok: true, t: token }, 200, { 'Set-Cookie': deviceCookie(token, await idleDays(store)) });
+}
+
 async function handleUser(request, url, user, store) {
   const { method } = request; const path = url.pathname;
-  if (method === 'GET') {
-    if (path === '/' || path === '/index.html') return respond(INDEX_HTML, 200, 'text/html; charset=utf-8');
-    if (path === '/app.js') return respond(APP_JS, 200, 'text/javascript; charset=utf-8');
-    if (path === '/app.css') return respond(APP_CSS, 200, 'text/css; charset=utf-8');
-    if (path === '/icon.svg') return respond(ICON_SVG, 200, 'image/svg+xml');
-    if (path === '/manifest.webmanifest') return respond(MANIFEST, 200, 'application/manifest+json');
-    if (path === '/api/lists') {
-      const state = await store.getState();
-      return json(pageView(state && state.snapshot, await store.listChanges()));
+  if (method === 'GET' && path === '/api/lists') {
+    const state = await store.getState();
+    const extra = {};
+    if (user.id) { // device: "last seen" at most once an hour, cookie renewed (sliding)
+      const now = Math.floor(Date.now() / 1000);
+      if (now - user.seen > 3600) await store.touchDevice(user.id, now);
+      extra['Set-Cookie'] = deviceCookie(user.token, user.idle);
     }
-    return fail(404, 'not_found');
+    return json(pageView(state && state.snapshot, await store.listChanges()), 200, extra);
   }
   if (method === 'POST' && path === '/api/check') {
     if (!sameOrigin(request, url)) return fail(403, 'origin');
     const now = Math.floor(Date.now() / 1000);
-    if ((await store.hit((await sha256Hex(utf8.encode(user.email))).slice(0, 16), now)) > RATE_PER_MINUTE) return fail(429, 'rate');
+    if ((await store.hit((await sha256Hex(utf8.encode(user.id || user.email))).slice(0, 16), now)) > RATE_PER_MINUTE) return fail(429, 'rate');
     let check;
     try { check = validateCheck(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await readBody(request, 1024)))); } catch (e) { return fail(400, 'schema'); }
     const state = await store.getState();
@@ -938,15 +1172,27 @@ async function handleUser(request, url, user, store) {
     else await store.setChange(check.id, check.done, now);
     return json({ id: check.id, d: check.done, p: item.d !== check.done });
   }
-  return fail(405, 'method');
+  return fail(method === 'GET' ? 404 : 405, method === 'GET' ? 'not_found' : 'method');
 }
 
 async function handle(request, env, { store = new D1Store(env.DB), fetcher = fetch } = {}) {
   const url = new URL(request.url);
   if (url.protocol !== 'https:') return fail(400, 'https');
   const cfg = config(env);
-  if (!cfg.team || !cfg.aud || !cfg.serviceId || !cfg.keyReq || !cfg.keyRes || cfg.keyReq === cfg.keyRes || !cfg.emails.length) {
-    return fail(503, 'not_configured');
+  if (!configured(cfg)) return fail(503, 'not_configured');
+  if (cfg.mode === 'device') {
+    try {
+      if (url.pathname.startsWith('/api/sync/')) return await handleSync(request, url, cfg, store);
+      const page = asset(request, url);
+      if (page) return page;
+      if (request.method === 'POST' && url.pathname === '/api/pair') return await handlePair(request, url, cfg, store);
+      if (!url.pathname.startsWith('/api/')) return fail(404, 'not_found');
+      const dev = await deviceOf(request, store, Math.floor(Date.now() / 1000));
+      if (!dev) return fail(401, 'pair');
+      return await handleUser(request, url, dev, store);
+    } catch (e) {
+      return fail(500, 'error');
+    }
   }
   let who;
   try { who = await identify(request, cfg, fetcher); } catch (e) { who = null; }
@@ -954,7 +1200,7 @@ async function handle(request, env, { store = new D1Store(env.DB), fetcher = fet
   try {
     if (url.pathname.startsWith('/api/sync/')) return who.kind === 'service' ? await handleSync(request, url, cfg, store) : fail(403, 'forbidden');
     if (who.kind !== 'user') return fail(403, 'forbidden');
-    return await handleUser(request, url, who, store);
+    return asset(request, url) || await handleUser(request, url, who, store);
   } catch (e) {
     return fail(500, 'error'); // never echo details
   }

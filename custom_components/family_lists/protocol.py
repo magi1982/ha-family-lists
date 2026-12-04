@@ -192,6 +192,59 @@ def parse_ack(body: bytes) -> int:
     return rev
 
 
+# ----------------------------------------------------------------------------- sign-in with a one-time code
+PAIR_TTL = 600  # seconds a code is valid
+PAIR_ALPHABET = "0123456789"
+IDLE_CHOICES = (0, 7, 30, 90, 180, 365)  # days a paired device may stay unused; 0 = never expires
+MAX_DEVICE_NAME = 40
+_DEVICE_NAME_BAD = re.compile(r"[\x00-\x1f\x7f<>\"'`\\]")
+
+
+def new_pair_code() -> str:
+    """6 random digits from the OS random source."""
+    return "".join(secrets.choice(PAIR_ALPHABET) for _ in range(6))
+
+
+def pair_hash(key_req: str, code: str) -> str:
+    """Only this HMAC leaves the house – the Worker cannot learn the code from its database."""
+    return sign(key_req, f"FL1-PAIR\n{code}")
+
+
+def device_name(value: object) -> str:
+    name = _DEVICE_NAME_BAD.sub("", clean_text(value, MAX_DEVICE_NAME)).strip()
+    return name or "Gerät"
+
+
+def build_auth(idle: int, pair: dict | None = None, remove: list[str] | str | None = None) -> dict:
+    if idle not in IDLE_CHOICES:
+        raise ValueError("idle")
+    rem: list[str] | str = "all" if remove == "all" else [i for i in (remove or []) if is_id(i)][:100]
+    return {"v": VERSION, "idle": idle, "pair": pair, "remove": rem}
+
+
+def parse_devices(body: bytes) -> list[dict]:
+    """Answer to /api/sync/auth: {"v":1,"devices":[{id,name,created,seen}]} – strictly checked."""
+    if len(body) > MAX_RESPONSE_BYTES:
+        raise ProtocolError("size")
+    try:
+        data = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as err:
+        raise ProtocolError("json") from err
+    if not isinstance(data, dict) or set(data) != {"v", "devices"} or type(data["v"]) is not int or data["v"] != VERSION:
+        raise ProtocolError("schema")
+    devs = data["devices"]
+    if not isinstance(devs, list) or len(devs) > 100:
+        raise ProtocolError("schema")
+    out = []
+    for d in devs:
+        if not isinstance(d, dict) or set(d) != {"id", "name", "created", "seen"} or not is_id(d["id"]):
+            raise ProtocolError("schema")
+        if not all(type(d[k]) is int and d[k] >= 0 for k in ("created", "seen")) or not isinstance(d["name"], str):
+            raise ProtocolError("schema")
+        out.append({"id": d["id"], "name": device_name(d["name"]), "created": d["created"], "seen": d["seen"]})
+    return out
+
+
 # ----------------------------------------------------------------------------- id map
 @dataclass
 class IdMap:

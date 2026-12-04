@@ -66,3 +66,8 @@ test('dist/worker.js is up to date with src', async () => {
   execFileSync(process.execPath, [new URL('../../tools/bundle.mjs', import.meta.url).pathname]);
   assert.equal(fs.readFileSync(new URL('../dist/worker.js', import.meta.url), 'utf8'), before, 'run: node tools/bundle.mjs');
 });
+
+test('dist/_worker.js (Cloudflare Pages) is the same file as dist/worker.js', () => {
+  assert.equal(fs.readFileSync(new URL('../dist/_worker.js', import.meta.url), 'utf8'),
+    fs.readFileSync(new URL('../dist/worker.js', import.meta.url), 'utf8'));
+});

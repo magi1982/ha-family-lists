@@ -201,6 +201,31 @@ die Farben als CSS-Klassen `cat-<schlüssel>` in der eigenen CSS-Datei → CSP b
 **Tests:** jede Laden- und Baumarkt-Kategorie hat Icon + Farbe; Kontrast Text/Hintergrund ≥ 4.5:1 in jedem Design für „Karte“;
 ungültige Icons/Farben → Standard; Web-CSS enthält alle `cat-*`-Klassen.
 
+## #7 Abhaken ohne Häkchen-Kreis, Ausblenden nach Verzögerung (Konzept 04.12., wartet auf „mach es“)
+Ziel: ruhigere Listen. Ein Eintrag ist eine einfache Zeile ohne Kreis/Häkchen; Antippen erledigt ihn.
+
+**Ablauf beim Antippen**
+1. Die Zeile wird sofort als erledigt gezeigt: durchgestrichen, blasser, kurz in der Kategorie-Farbe aufleuchtend
+   (bei „Bewegung reduzieren“ ohne Animation).
+2. Ein schmaler Fortschrittsbalken unten in der Zeile läuft die Verzögerung herunter (Standard 5 s).
+3. Erst danach gleitet die Zeile weg und landet unter „Erledigt“.
+4. Nochmals antippen während der Verzögerung = rückgängig, die Zeile bleibt offen.
+- In Home Assistant wird der Eintrag **sofort** als erledigt gespeichert (andere Geräte sehen es gleich); nur das
+  Ausblenden wartet. Rückgängig setzt ihn wieder auf offen.
+- Auf der Webseite genauso (der Haken geht sofort an Home Assistant, die Zeile bleibt bis zum Ablauf sichtbar).
+- Bedienung ohne Maus: Enter/Leertaste wie Antippen; Screenreader hören „erledigt“ / „wieder offen“.
+
+**Einstellung „Erledigte ausblenden nach“** – Auswahl: sofort · 3 s · 5 s (Standard) · 10 s · nie (bleibt durchgestrichen
+in der Liste stehen, bis „Erledigte löschen“).
+- **HA:** Panel → ⚙ → Listen-Anzeige (gilt als Standard für Panel und Karte); Karten-Option `hide_done_after` (0/3/5/10/never),
+  im visuellen Editor mit Beschreibung.
+- **Webseite:** kleines Einstellungs-Menü oben rechts (beim Design-Wähler), pro Gerät im Browser gespeichert;
+  Standard 5 s.
+- Option `show_checkbox` (Standard aus) für alle, die den Kreis doch möchten.
+
+**Tests:** Zustände offen → erledigt (wartend) → ausgeblendet; Rückgängig innerhalb der Frist; Frist „nie“/„sofort“;
+Wert-Prüfung (nur erlaubte Werte); Web speichert die Wahl pro Gerät; Browser-Check Touch und Tastatur.
+
 ## Offen
 - Family Planer: Modul „Smarte Listen“ entfernen, sobald diese Integration läuft (Family Planer NEXT.md #78).
 - Übernommene Ideen aus dem Family Planer (#74.5, #74.6): Grundwort zuerst (Apfelsaft → Getränke, Butterkekse → Süsses);

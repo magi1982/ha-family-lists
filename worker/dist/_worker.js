@@ -1025,7 +1025,9 @@ async function readBody(request, max) {
 function config(env) {
   const emails = String(env.ALLOWED_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
   return { mode: env.ACCESS_AUD ? 'access' : 'device', team: env.ACCESS_TEAM_DOMAIN, aud: env.ACCESS_AUD, emails,
-    serviceId: env.SERVICE_TOKEN_CLIENT_ID, keyReq: env.KEY_REQUEST, keyRes: env.KEY_RESPONSE };
+    serviceId: env.SERVICE_TOKEN_CLIENT_ID,
+    // pasted secrets often carry a space or line break – keys are hex only, so trim and lower-case
+    keyReq: String(env.KEY_REQUEST || '').trim().toLowerCase(), keyRes: String(env.KEY_RESPONSE || '').trim().toLowerCase() };
 }
 
 function configured(cfg) {

@@ -359,3 +359,11 @@ test('page script: regexes survive the template string (no lost backslashes)', a
   assert.ok(APP_JS.includes('/^#pair=([0-9]{6})$/'));
   assert.doesNotMatch(APP_JS, /\/\^?[^/\n]*\(d\{|\.replace\(\/D\//);
 });
+
+test('keys pasted with spaces or a line break still work', async () => {
+  const env = { KEY_REQUEST: ` ${KEY_REQ.toUpperCase()}\n`, KEY_RESPONSE: `${KEY_RES} ` };
+  const { req } = await syncReq('GET', '/api/sync/changes', null);
+  const headers = new Headers(req.headers); headers.delete('cf-access-jwt-assertion');
+  const res = await handle(new Request(req.url, { headers }), env, { store });
+  assert.equal(res.status, 200);
+});

@@ -49,7 +49,7 @@ class FamilyLists:
         self.data: dict[str, Any] = {"lists": {}, "ids": {}, "settings": {}, "users": {}}
         self.ids = IdMap()
         self.maps: dict[str, dict[str, str]] = {}
-        self._items: dict[str, tuple[datetime, list[dict]]] = {}
+        self._items: dict[str, tuple[datetime, list[dict[str, Any]]]] = {}
         self._timers: dict[str, Callable[[], None]] = {}
         self._listeners: list[Callable[[], None]] = []
         self._unsub: Callable[[], None] | None = None
@@ -80,7 +80,7 @@ class FamilyLists:
         ent = er.async_get(self.hass).async_get(entity)
         return ent.platform if ent else None
 
-    def source(self, entity: str) -> dict:
+    def source(self, entity: str) -> dict[str, Any]:
         """Where a list comes from: integration domain (for the official brand icon) and its name."""
         domain = self._platform(entity) or ""
         if not re.fullmatch(r"[a-z0-9_]{1,64}", domain):
@@ -107,7 +107,7 @@ class FamilyLists:
     def web_entities(self) -> list[str]:
         return [e for e in self.all_entities() if self.mode(e) == "web"]
 
-    async def async_save_settings(self, data: dict) -> None:
+    async def async_save_settings(self, data: dict[str, Any]) -> None:
         """Settings from the panel (admins only, checked in the websocket handler)."""
         known = set(self.hass.states.async_entity_ids("todo"))
         clean = listsettings.clean(data, known)
@@ -123,7 +123,7 @@ class FamilyLists:
         if self.sync is not None:
             self.sync.schedule(1)
 
-    def _list(self, entity: str) -> dict:
+    def _list(self, entity: str) -> dict[str, Any]:
         lst = self.data["lists"].get(entity)
         if lst is None:
             lst = cats.new_list(entity, entity, self.max_categories)
@@ -188,7 +188,7 @@ class FamilyLists:
     # ------------------------------------------------------------------ watching the lists
     @staticmethod
     @callback
-    def _is_todo(event_data: dict) -> bool:
+    def _is_todo(event_data: dict[str, Any]) -> bool:
         return str(event_data.get("entity_id", "")).startswith("todo.")
 
     @callback
@@ -210,7 +210,7 @@ class FamilyLists:
 
         self._timers[entity] = async_call_later(self.hass, DEBOUNCE, run)
 
-    async def async_items(self, entity: str, max_age: int = 0) -> list[dict] | None:
+    async def async_items(self, entity: str, max_age: int = 0) -> list[dict[str, Any]] | None:
         """Items of a list (open and done). None if the list cannot be read right now."""
         st = self.hass.states.get(entity)
         if st is None or st.state in ("unavailable", "unknown"):
@@ -266,7 +266,7 @@ class FamilyLists:
             self.sync.schedule()
         return {"created": result.created, "removed": result.removed, "assigned": result.assigned}
 
-    async def _ai(self, lst: dict, names: list[str], entity: str) -> dict[str, str]:
+    async def _ai(self, lst: dict[str, Any], names: list[str], entity: str) -> dict[str, str]:
         ai_entity = self.entry.options.get(CONF_AI_TASK)
         if not ai_entity or self.hass.states.get(ai_entity) is None:
             return {}
@@ -312,7 +312,7 @@ class FamilyLists:
                                         "ok": res["ok"], "at": dt_util.utcnow().isoformat()}
             self.changed(save=False)
 
-    async def async_set_categories(self, entity: str, categories: list[dict]) -> None:
+    async def async_set_categories(self, entity: str, categories: list[dict[str, Any]]) -> None:
         """Rename / reorder / delete / add categories. 'other' always stays last."""
         if entity not in self.entities():
             raise KeyError(entity)
@@ -382,7 +382,7 @@ class FamilyLists:
     def user_prefs(self, user_id: str | None) -> dict[str, str]:
         return listsettings.user_prefs(self.data["users"].get(user_id or "", {}))
 
-    async def async_set_user_prefs(self, user_id: str, prefs: dict) -> None:
+    async def async_set_user_prefs(self, user_id: str, prefs: dict[str, Any]) -> None:
         users = self.data["users"]
         clean = listsettings.user_prefs(prefs)
         if clean:
@@ -449,7 +449,7 @@ class FamilyLists:
                 "web_mode": None if self.sync is None or self.sync.cfg is None else
                 ("access" if self.sync.access_mode else "device")}
 
-    async def async_web_lists(self) -> list[dict]:
+    async def async_web_lists(self) -> list[dict[str, Any]]:
         """Everything the web may see: shared lists with their items and categories."""
         out = []
         for entity in self.web_entities():

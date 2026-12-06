@@ -7,10 +7,16 @@ Options (menu):
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
@@ -54,9 +60,35 @@ class FamilyListsConfigFlow(ConfigFlow, domain=DOMAIN):
                 CONF_INTERVAL: DEFAULT_INTERVAL})
         return self.async_show_form(step_id="user")
 
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
+        """The Cloudflare Access service token stopped working (401/403 or a login redirect)."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        entry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            cid = str(user_input.get(CONF_CF_CLIENT_ID) or "").strip()
+            secret = str(user_input.get(CONF_CF_CLIENT_SECRET) or "").strip()
+            if not cid:
+                errors[CONF_CF_CLIENT_ID] = "required"
+            if not secret:
+                errors[CONF_CF_CLIENT_SECRET] = "required"
+            if len(cid) > 200 or len(secret) > 200:
+                errors["base"] = "too_long"
+            if not errors:
+                return self.async_update_reload_and_abort(
+                    entry, options={**entry.options, CONF_CF_CLIENT_ID: cid, CONF_CF_CLIENT_SECRET: secret})
+        schema = vol.Schema({
+            vol.Required(CONF_CF_CLIENT_ID, description={"suggested_value": entry.options.get(CONF_CF_CLIENT_ID, "")}):
+                TEXT_SELECTOR,
+            vol.Required(CONF_CF_CLIENT_SECRET): SECRET_SELECTOR,
+        })
+        return self.async_show_form(step_id="reauth_confirm", data_schema=schema, errors=errors)
+
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry) -> OptionsFlow:
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         return FamilyListsOptionsFlow()
 
 

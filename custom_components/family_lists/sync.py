@@ -44,11 +44,14 @@ PATH_CHANGES = "/api/sync/changes"
 PATH_AUTH = "/api/sync/auth"
 
 
+AUTH_ERRORS = ("http_401", "http_403", "redirect")  # Cloudflare Access refuses the service token
+
+
 class SyncError(Exception):
     """A sync step failed; the message is a short code, never content."""
 
 
-def web_config(options: dict) -> dict[str, Any] | None:
+def web_config(options: dict[str, Any]) -> dict[str, Any] | None:
     """Validated web settings, or None when the sync is off or incomplete."""
     if not options.get(CONF_WEB_ENABLED):
         return None
@@ -71,7 +74,7 @@ def web_config(options: dict) -> dict[str, Any] | None:
 
 
 class WebSync:
-    def __init__(self, hass: HomeAssistant, manager: FamilyLists, options: dict) -> None:
+    def __init__(self, hass: HomeAssistant, manager: FamilyLists, options: dict[str, Any]) -> None:
         self.hass = hass
         self.manager = manager
         self.cfg = web_config(options)
@@ -82,6 +85,7 @@ class WebSync:
         self._last_hash = ""
         self._last_upload = 0.0
         self.state = "off" if self.cfg is None else "waiting"
+        self._reauth_started = False
         self.last_success: datetime | None = None
         self.last_error: str | None = None
         self.applied_total = 0
@@ -158,7 +162,10 @@ class WebSync:
             except Exception as err:  # noqa: BLE001 - the sync must never break Home Assistant
                 self._fail(type(err).__name__)
                 return
+            if self._failures:
+                _LOGGER.info("Web sync works again after %s failed attempts", self._failures)
             self.state, self.last_error, self._failures = "ok", None, 0
+            self._reauth_started = False
             self.last_success = dt_util.utcnow()
             self._notify()
         if applied:
@@ -166,6 +173,10 @@ class WebSync:
 
     def _fail(self, code: str) -> None:
         self._failures += 1
+        if code in AUTH_ERRORS and self.access_mode and not self._reauth_started:
+            # the Cloudflare Access service token was revoked or expired: ask the user for a new one
+            self._reauth_started = True
+            self.manager.entry.async_start_reauth(self.hass)
         self.state, self.last_error = "error", code
         if self._failures in (1, 10) or self._failures % 60 == 0:
             _LOGGER.warning("Web sync failed (%s), attempt %s", code, self._failures)
@@ -213,7 +224,7 @@ class WebSync:
     def access_mode(self) -> bool:
         return bool(self.cfg and self.cfg["client_id"])
 
-    async def async_auth(self, pair: dict | None = None, remove: list[str] | str | None = None) -> list[dict]:
+    async def async_auth(self, pair: dict[str, Any] | None = None, remove: list[str] | str | None = None) -> list[dict[str, Any]]:
         """Send a pairing code (as HMAC) and/or remove devices; returns the paired devices. Raises SyncError."""
         if self.cfg is None:
             raise SyncError("off")
@@ -228,7 +239,7 @@ class WebSync:
         except protocol.ProtocolError as err:
             raise SyncError(f"response_{err}") from err
 
-    async def async_new_pairing(self, name: str) -> dict:
+    async def async_new_pairing(self, name: str) -> dict[str, Any]:
         """Make a one-time code (10 min) and send only its HMAC to the web page. Returns code, link and expiry."""
         if self.cfg is None:
             raise SyncError("off")

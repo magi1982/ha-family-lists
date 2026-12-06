@@ -4,11 +4,24 @@
       "user": {
         "title": "Family Lists",
         "description": "Smart lists for every to-do list in Home Assistant: items sort themselves into categories (like the aisles in a shop). Optionally the lists can be shown on your own secure web page. Click Submit to set it up."
+      },
+      "reauth_confirm": {
+        "title": "Renew the Cloudflare Access token",
+        "description": "Cloudflare Access refused the service token of the web page. Create a new service token in Cloudflare (Zero Trust → Access → Service auth) and enter it here.",
+        "data": {
+          "cf_client_id": "Client ID",
+          "cf_client_secret": "Client secret"
+        }
       }
     },
     "abort": {
       "already_configured": "Family Lists is already set up.",
-      "single_instance_allowed": "Family Lists is already set up."
+      "single_instance_allowed": "Family Lists is already set up.",
+      "reauth_successful": "The web page works again."
+    },
+    "error": {
+      "required": "Required.",
+      "too_long": "Too long (at most 200 characters)."
     }
   },
   "options": {

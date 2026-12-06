@@ -1,0 +1,4 @@
+[run]
+source = custom_components/family_lists
+# vendored third-party file (Project Nayuki QR Code generator, MIT), tested upstream
+omit = */qrcodegen.py

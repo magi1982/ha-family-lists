@@ -1,0 +1,15 @@
+{
+  "entity": {
+    "sensor": {
+      "web_sync": {
+        "default": "mdi:cloud-sync-outline",
+        "state": {
+          "off": "mdi:cloud-off-outline",
+          "waiting": "mdi:cloud-clock-outline",
+          "ok": "mdi:cloud-check-outline",
+          "error": "mdi:cloud-alert-outline"
+        }
+      }
+    }
+  }
+}

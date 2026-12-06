@@ -4,11 +4,24 @@
       "user": {
         "title": "Family Lists",
         "description": "Smarte Listen für jede To-do-Liste in Home Assistant: Einträge sortieren sich selbst in Kategorien (wie die Abteilungen im Laden). Auf Wunsch erscheinen die Listen auf deiner eigenen, gesicherten Webseite. Mit Senden einrichten."
+      },
+      "reauth_confirm": {
+        "title": "Cloudflare-Access-Token erneuern",
+        "description": "Cloudflare Access hat das Service-Token der Webseite abgelehnt. Erstelle in Cloudflare (Zero Trust → Access → Service auth) ein neues Service-Token und gib es hier ein.",
+        "data": {
+          "cf_client_id": "Client-ID",
+          "cf_client_secret": "Client-Secret"
+        }
       }
     },
     "abort": {
       "already_configured": "Family Lists ist schon eingerichtet.",
-      "single_instance_allowed": "Family Lists ist schon eingerichtet."
+      "single_instance_allowed": "Family Lists ist schon eingerichtet.",
+      "reauth_successful": "Die Webseite funktioniert wieder."
+    },
+    "error": {
+      "required": "Erforderlich.",
+      "too_long": "Zu lang (höchstens 200 Zeichen)."
     }
   },
   "options": {

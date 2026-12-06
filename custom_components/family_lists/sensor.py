@@ -1,7 +1,7 @@
 """Diagnostic sensor: state of the web sync (off / waiting / ok / error)."""
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.const import EntityCategory
@@ -11,10 +11,17 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import DOMAIN, NAME
 
+if TYPE_CHECKING:
+    from . import FamilyListsConfigEntry
+    from .sync import WebSync
+
 STATES = ["off", "waiting", "ok", "error"]
 
+# Push only: the sensor shows the state that the web sync reports; it never polls.
+PARALLEL_UPDATES = 0
 
-async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
+
+async def async_setup_entry(hass: HomeAssistant, entry: FamilyListsConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     async_add_entities([WebSyncSensor(entry)])
 
 
@@ -26,14 +33,14 @@ class WebSyncSensor(SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_should_poll = False
 
-    def __init__(self, entry) -> None:
+    def __init__(self, entry: FamilyListsConfigEntry) -> None:
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_web_sync"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)}, name=NAME,
                                             entry_type=DeviceEntryType.SERVICE, manufacturer="magibuilds")
 
     @property
-    def _sync(self):
+    def _sync(self) -> WebSync:
         return self._entry.runtime_data.sync
 
     async def async_added_to_hass(self) -> None:

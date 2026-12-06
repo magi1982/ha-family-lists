@@ -74,7 +74,7 @@ def plan_groups(present: set[str], budget: int) -> list[tuple[str, ...]]:
     Merges are applied in the fixed order of MERGES, only when they really join two present groups.
     """
     present = {k for k in present if k in STORE_KEYS}
-    group_of = {k: (k,) for k in ORDER}
+    group_of: dict[str, tuple[str, ...]] = {k: (k,) for k in ORDER}
 
     def count() -> int:
         return len({group_of[k] for k in present})
@@ -88,7 +88,8 @@ def plan_groups(present: set[str], budget: int) -> list[tuple[str, ...]]:
         new = tuple(k for k in ORDER if k in keys or any(k in g for g in {group_of[x] for x in keys}))
         for k in new:
             group_of[k] = new
-    seen, out = set(), []
+    seen: set[tuple[str, ...]] = set()
+    out: list[tuple[str, ...]] = []
     for k in ORDER:
         g = group_of[k]
         if k in present and g not in seen:
@@ -108,12 +109,12 @@ def group_name(group: tuple[str, ...], lang: str) -> tuple[str, str]:
     return " · ".join(names)[:40], BY_KEY[group[0]][3]
 
 
-def _store_keys_of(cat: dict) -> list[str]:
+def _store_keys_of(cat: dict[str, Any]) -> list[str]:
     keys = [MIGRATE.get(k, k) for k in ([cat.get("kb")] + list(cat.get("kb_keys") or [])) if k]
     return [k for k in dict.fromkeys(keys) if k in STORE_KEYS]
 
 
-def migrate(lst: dict) -> None:
+def migrate(lst: dict[str, Any]) -> None:
     """Old knowledge keys (e.g. 'spices') become their new store key; duplicates are merged."""
     for cat in lst["categories"]:
         if cat.get("kb") in MIGRATE:
@@ -130,12 +131,12 @@ def migrate(lst: dict) -> None:
                 seen[k] = cat["id"]
 
 
-def _fold(lst: dict, src: str, dst: str) -> None:
+def _fold(lst: dict[str, Any], src: str, dst: str) -> None:
     lst["categories"] = [c for c in lst["categories"] if c["id"] != src]
     lst["assignments"] = {k: (dst if v == src else v) for k, v in lst["assignments"].items()}
 
 
-def organize(lst: dict, items: list[str], lang: str, today: str) -> bool:
+def organize(lst: dict[str, Any], items: list[str], lang: str, today: str) -> bool:
     """Build/merge/order the store categories of a food list. Returns True if something changed.
 
     Learned assignments and custom keywords stay. Renamed categories (custom_name) keep their name,
@@ -167,7 +168,8 @@ def organize(lst: dict, items: list[str], lang: str, today: str) -> bool:
 
     budget = max(1, limit - 1 - len(nonstore))
     groups = plan_groups(present, budget)
-    new_store, used_ids = [], set()
+    new_store: list[dict[str, Any]] = []
+    used_ids: set[str] = set()
     for group in groups:
         # reuse the existing category that covers most of this group (keeps id, custom name, icon, colour)
         best = max(store, key=lambda c: (len(set(_store_keys_of(c)) & set(group)), c.get("kb") == group[0]),
@@ -181,7 +183,7 @@ def organize(lst: dict, items: list[str], lang: str, today: str) -> bool:
             cid = group[0]
             while any(c["id"] == cid for c in lst["categories"] + new_store):
                 cid = f"{group[0]}_{len(new_store)}"
-            cat = {"id": cid, "name": name, "icon": icon, "kb": group[0], "keywords": [], "last_used": today}
+            cat: dict[str, Any] = {"id": cid, "name": name, "icon": icon, "kb": group[0], "keywords": [], "last_used": today}
         else:
             cat = dict(best)
             if not cat.get("custom_name"):
@@ -190,7 +192,7 @@ def organize(lst: dict, items: list[str], lang: str, today: str) -> bool:
                 cat["icon"] = icon
             cat["kb"] = group[0]
         cat["kb_keys"] = list(group) if len(group) > 1 else []
-        used_ids.add(cat["id"])
+        used_ids.add(str(cat["id"]))
         new_store.append(cat)
     # categories of the store that were merged away: their learned items move to the new group
     for old in store:
@@ -203,7 +205,7 @@ def organize(lst: dict, items: list[str], lang: str, today: str) -> bool:
     return repr([lst["categories"], lst["assignments"]]) != before
 
 
-def preview(lst: dict, items: list[str], lang: str, today: str, reset_names: bool) -> tuple[list[str], list[str], dict]:
+def preview(lst: dict[str, Any], items: list[str], lang: str, today: str, reset_names: bool) -> tuple[list[str], list[str], dict[str, Any]]:
     """Names before and after applying the store order, plus the resulting list (not saved)."""
     work = copy.deepcopy(lst)
     if reset_names:
@@ -216,7 +218,7 @@ def preview(lst: dict, items: list[str], lang: str, today: str, reset_names: boo
     return before, [c["name"] for c in work["categories"]], work
 
 
-def mark_custom(old: list[dict], new: list[dict]) -> bool:
+def mark_custom(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> bool:
     """After a manual edit: flag renamed/re-iconed categories; return True if order or names changed."""
     prev = {c["id"]: c for c in old}
     changed = [c["id"] for c in old] != [c["id"] for c in new]
@@ -236,5 +238,5 @@ def mark_custom(old: list[dict], new: list[dict]) -> bool:
     return changed
 
 
-def state(lst: dict) -> dict[str, Any]:
+def state(lst: dict[str, Any]) -> dict[str, Any]:
     return {"food": bool(lst.get("food")), "custom": bool(lst.get("custom"))}

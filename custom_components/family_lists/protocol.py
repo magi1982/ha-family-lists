@@ -20,6 +20,7 @@ import time
 import unicodedata
 import uuid
 from dataclasses import dataclass, field
+from typing import Any
 from urllib.parse import urlsplit
 
 VERSION = 1
@@ -138,7 +139,7 @@ def sign_request(key: str, method: str, path: str, body: bytes, now: float | Non
             "X-FL-Signature": sign(key, request_base(method, path, ts, nonce, body))}
 
 
-def verify_response(key: str, req_nonce: str, headers: dict, status: int, body: bytes,
+def verify_response(key: str, req_nonce: str, headers: dict[str, Any], status: int, body: bytes,
                     now: float | None = None) -> None:
     """Raise ProtocolError unless the response was signed with key B for exactly this request."""
     lower = {str(k).lower(): str(v) for k, v in headers.items()}
@@ -215,15 +216,15 @@ def device_name(value: object) -> str:
     return name or "Gerät"
 
 
-def build_auth(idle: int, pair: dict | None = None, remove: list[str] | str | None = None,
-               decoy: bool = True) -> dict:
+def build_auth(idle: int, pair: dict[str, Any] | None = None, remove: list[str] | str | None = None,
+               decoy: bool = True) -> dict[str, Any]:
     if idle not in IDLE_CHOICES:
         raise ValueError("idle")
     rem: list[str] | str = "all" if remove == "all" else [i for i in (remove or []) if is_id(i)][:100]
     return {"v": VERSION, "idle": idle, "pair": pair, "remove": rem, "decoy": bool(decoy)}
 
 
-def parse_devices(body: bytes) -> list[dict]:
+def parse_devices(body: bytes) -> list[dict[str, Any]]:
     """Answer to /api/sync/auth: {"v":1,"devices":[{id,name,created,seen}]} – strictly checked."""
     if len(body) > MAX_RESPONSE_BYTES:
         raise ProtocolError("size")
@@ -261,7 +262,7 @@ class IdMap:
         items = {k: v for k, v in (data.get("items") or {}).items() if isinstance(k, str) and is_id(v)}
         return cls(lists, items)
 
-    def dump(self) -> dict:
+    def dump(self) -> dict[str, Any]:
         return {"lists": dict(self.lists), "items": dict(self.items)}
 
     def list_id(self, entity: str) -> str:
@@ -288,7 +289,7 @@ class IdMap:
 
 
 # ----------------------------------------------------------------------------- snapshot
-def build_snapshot(lists: list[dict], ids: IdMap, now: float | None = None, ui: dict | None = None) -> dict:
+def build_snapshot(lists: list[dict[str, Any]], ids: IdMap, now: float | None = None, ui: dict[str, Any] | None = None) -> dict[str, Any]:
     """Snapshot for the web.
 
     `lists`: [{"entity", "name", "categories": [{"id","name"}], "items": [todo items], "map": {summary: cat}}]
@@ -325,7 +326,7 @@ def build_snapshot(lists: list[dict], ids: IdMap, now: float | None = None, ui: 
     return {"v": VERSION, "at": int(now if now is not None else time.time()), "ui": ui_out, "lists": out}
 
 
-def snapshot_hash(snapshot: dict) -> str:
+def snapshot_hash(snapshot: dict[str, Any]) -> str:
     """Hash without the time stamp, to upload only when something changed."""
     rest = {k: v for k, v in snapshot.items() if k != "at"}
     return hashlib.sha256(json.dumps(rest, sort_keys=True, separators=(",", ":")).encode()).hexdigest()

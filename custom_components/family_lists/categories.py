@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import secrets
 from dataclasses import dataclass, field
+from typing import Any, cast
 
 OTHER = "other"
 MIN_CATEGORIES = 5
@@ -159,65 +160,66 @@ def other_name(lang: str) -> str:
     return "Sonstiges" if lang == "de" else "Other"
 
 
-def new_list(name: str, entity: str, max_categories: int = 10, auto: bool = True, icon: str = "") -> dict:
+def new_list(name: str, entity: str, max_categories: int = 10, auto: bool = True, icon: str = "") -> dict[str, Any]:
     return {"name": name, "entity": entity, "icon": icon or "mdi:format-list-checks", "auto": bool(auto),
             "max_categories": clamp_max(max_categories), "categories": [], "assignments": {}}
 
 
-def clamp_max(value) -> int:
+def clamp_max(value: Any) -> int:
     try:
         return max(MIN_CATEGORIES, min(MAX_CATEGORIES, int(value)))
     except (TypeError, ValueError):
         return 10
 
 
-def ensure_other(lst: dict, lang: str) -> dict:
-    for cat in lst["categories"]:
-        if cat["id"] == OTHER:
-            return cat
-    cat = {"id": OTHER, "name": other_name(lang), "icon": "mdi:dots-horizontal-circle-outline", "kb": None,
+def ensure_other(lst: dict[str, Any], lang: str) -> dict[str, Any]:
+    for existing in lst["categories"]:
+        if existing["id"] == OTHER:
+            return cast(dict[str, Any], existing)
+    cat: dict[str, Any] = {"id": OTHER, "name": other_name(lang), "icon": "mdi:dots-horizontal-circle-outline", "kb": None,
            "keywords": [], "last_used": None}
     lst["categories"].append(cat)
     return cat
 
 
-def categorize(lst: dict, name: str) -> str | None:
+def categorize(lst: dict[str, Any], name: str) -> str | None:
     """Category id of an item in this list, or None if nothing matches."""
     text = normalize(name)
     cats = {c["id"]: c for c in lst["categories"]}
     cid = lst["assignments"].get(text)
     if cid in cats:
-        return cid
-    best, score = None, 0
+        return str(cid)
+    best: str | None = None
+    score = 0
     for cat in lst["categories"]:
         for kw in cat.get("keywords", []):
             sc = _kw_score(kw.lower(), text)
             if sc > score:
-                best, score = cat["id"], sc
+                best, score = str(cat["id"]), sc
     if best:
         return best
     key = kb_lookup(text)
     if key:
         for cat in lst["categories"]:
             if cat.get("kb") == key or key in (cat.get("kb_keys") or ()):
-                return cat["id"]
+                return str(cat["id"])
     return None
 
 
-def _match_existing(lst: dict, label: str) -> str | None:
+def _match_existing(lst: dict[str, Any], label: str) -> str | None:
     low = label.strip().lower()
     for cat in lst["categories"]:
         if cat["name"].lower() == low:
-            return cat["id"]
+            return str(cat["id"])
     for key, de, en, _icon, _w in KB:
         if low in (de.lower(), en.lower()):
             for cat in lst["categories"]:
                 if cat.get("kb") == key:
-                    return cat["id"]
+                    return str(cat["id"])
     return None
 
 
-def leftovers(lst: dict, items: list[str]) -> list[str]:
+def leftovers(lst: dict[str, Any], items: list[str]) -> list[str]:
     """Open items the keywords and learned assignments could not place (only these go to the AI)."""
     return [n for n in items if categorize(lst, n) in (None, OTHER)]
 
@@ -230,7 +232,7 @@ class OptimizeResult:
     unresolved: list[str] = field(default_factory=list)
 
 
-def optimize(lst: dict, items: list[str], lang: str, today: str, ai: dict[str, str] | None = None,
+def optimize(lst: dict[str, Any], items: list[str], lang: str, today: str, ai: dict[str, str] | None = None,
              prune_days: int = PRUNE_AFTER_DAYS) -> OptimizeResult:
     """Put every open item into a category, creating categories as needed but never more than the limit.
 
@@ -249,7 +251,7 @@ def optimize(lst: dict, items: list[str], lang: str, today: str, ai: dict[str, s
         cid = kb or ("c" + secrets.token_hex(3))
         while any(c["id"] == cid for c in lst["categories"]):
             cid = "c" + secrets.token_hex(3)
-        cat = {"id": cid, "name": name, "icon": icon or "mdi:tag-outline", "kb": kb, "keywords": [], "last_used": today}
+        cat: dict[str, Any] = {"id": cid, "name": name, "icon": icon or "mdi:tag-outline", "kb": kb, "keywords": [], "last_used": today}
         lst["categories"].insert(len(lst["categories"]) - 1, cat)  # keep "other" last
         res.created.append(name)
         return cid
@@ -309,7 +311,7 @@ def optimize(lst: dict, items: list[str], lang: str, today: str, ai: dict[str, s
     return res
 
 
-def _remove(lst: dict, cid: str) -> None:
+def _remove(lst: dict[str, Any], cid: str) -> None:
     lst["categories"] = [c for c in lst["categories"] if c["id"] != cid]
     lst["assignments"] = {k: v for k, v in lst["assignments"].items() if v != cid}
 
@@ -319,12 +321,12 @@ def _days_before(iso: str, days: int) -> str:
     return (date.fromisoformat(iso) - timedelta(days=days)).isoformat()
 
 
-def item_map(lst: dict, items: list[str]) -> dict[str, str]:
+def item_map(lst: dict[str, Any], items: list[str]) -> dict[str, str]:
     """Item summary -> category id (uncategorized items go to 'other')."""
     return {n: categorize(lst, n) or OTHER for n in items}
 
 
-def ai_prompt(lst: dict, items: list[str], lang: str) -> str:
+def ai_prompt(lst: dict[str, Any], items: list[str], lang: str) -> str:
     cats = [c["name"] for c in lst["categories"]]
     limit = clamp_max(lst.get("max_categories"))
     if lang == "de":
@@ -339,7 +341,7 @@ def ai_prompt(lst: dict, items: list[str], lang: str) -> str:
             f"entry -> category.\nEntries: {', '.join(items)}")
 
 
-def parse_ai(text) -> dict[str, str]:
+def parse_ai(text: Any) -> dict[str, str]:
     """Extract the {item: category} object from an AI reply (tolerates code fences and prose)."""
     import json
     if isinstance(text, dict):

@@ -48,3 +48,26 @@ jobs:
         run: node --test tests/js/*.test.mjs
       - name: Bundle is up to date
         run: node tools/bundle.mjs && git diff --exit-code worker/dist
+
+  ha:
+    name: Home Assistant tests & strict typing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install Home Assistant test tools
+        run: pip install -r requirements_test.txt
+      - name: Tests inside Home Assistant (coverage ≥ 95 %, setup dialog 100 %)
+        run: >-
+          pytest -q tests tests_ha -p no:cacheprovider
+          --cov --cov-report=term-missing --cov-fail-under=95
+      - name: Setup dialog fully covered
+        if: always()
+        run: coverage report --include="*/config_flow.py" --fail-under=100
+      - name: Strict typing (mypy --strict)
+        if: always()
+        run: mypy

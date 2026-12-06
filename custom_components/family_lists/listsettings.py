@@ -23,7 +23,7 @@ DISPLAY_DEFAULTS = {"store_order": True, "theme": "ha", "style": "standard", "ca
                     "hide_done_after": 5, "device_idle": 90, "web_decoy": True}
 
 
-def display(settings: dict) -> dict:
+def display(settings: dict[str, Any]) -> dict[str, Any]:
     """Display settings with defaults; every value checked against its fixed list."""
     s = settings or {}
     return {
@@ -39,7 +39,7 @@ def display(settings: dict) -> dict:
     }
 
 
-def user_prefs(data: Any) -> dict:
+def user_prefs(data: Any) -> dict[str, Any]:
     """Design choice of one Home Assistant user (theme/style); unknown values are dropped."""
     d = data if isinstance(data, dict) else {}
     out = {}
@@ -56,7 +56,7 @@ def default_mode(platform: str | None, legacy_excluded: bool = False) -> str:
     return DEFAULT_MODE
 
 
-def mode_of(settings: dict, entity: str, platform: str | None, legacy_excluded: bool = False) -> str:
+def mode_of(settings: dict[str, Any], entity: str, platform: str | None, legacy_excluded: bool = False) -> str:
     mode = (settings.get("modes") or {}).get(entity)
     return mode if mode in MODES else default_mode(platform, legacy_excluded)
 
@@ -65,7 +65,7 @@ def ordered(entities: list[str], labels: dict[str, str], order: list[str]) -> li
     """Saved order first; new lists after it – shopping lists first, then alphabetical."""
     pos = {e: i for i, e in enumerate(order)}
 
-    def key(entity: str) -> tuple:
+    def key(entity: str) -> tuple[Any, ...]:
         if entity in pos:
             return (0, pos[entity], "")
         label = unicodedata.normalize("NFD", labels.get(entity, entity).casefold())
@@ -76,7 +76,7 @@ def ordered(entities: list[str], labels: dict[str, str], order: list[str]) -> li
     return sorted(entities, key=key)
 
 
-def clean(data: Any, known: set[str]) -> dict:
+def clean(data: Any, known: set[str]) -> dict[str, Any]:
     """Validate settings sent from the panel: only known lists, only known modes, bounded sizes."""
     data = data if isinstance(data, dict) else {}
     modes_in = data.get("modes") if isinstance(data.get("modes"), dict) else {}

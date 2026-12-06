@@ -1,6 +1,19 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/banner.de.png" width="100%" alt="Family Lists – Listen, die sich selbst sortieren">
+</p>
+
 # Family Lists
 
-**English:** [README.md](README.md)
+<p align="center">
+  <a href="https://github.com/magi1982/ha-family-lists/releases"><img src="https://img.shields.io/badge/version-0.5.0-1E63E9" alt="Version"></a>
+  <a href="https://www.home-assistant.io/"><img src="https://img.shields.io/badge/Home%20Assistant-2026.3%2B-18A0D8" alt="Home Assistant"></a>
+  <a href="https://github.com/magi1982/ha-family-lists/actions/workflows/validate.yml"><img src="https://github.com/magi1982/ha-family-lists/actions/workflows/validate.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/magi1982/ha-family-lists/actions/workflows/security.yml"><img src="https://github.com/magi1982/ha-family-lists/actions/workflows/security.yml/badge.svg" alt="Security"></a>
+  <a href="https://github.com/magi1982/ha-family-lists/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-2DA44E" alt="License: MIT"></a>
+  <a href="https://buymeacoffee.com/magibuilds"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-FFDD00" alt="Buy me a coffee"></a>
+</p>
+
+<p align="center">🇬🇧 <a href="README.md">English</a> · 🇩🇪 <b>Deutsch</b></p>
 
 Smarte Listen für Home Assistant: **jede To-do-Liste** (Einkauf, Baumarkt, To-dos …) in einem Panel in der
 Seitenleiste, mit Einträgen, die sich **selbst in Kategorien sortieren** – wie die Abteilungen im Laden. Auf Wunsch
@@ -8,6 +21,26 @@ erscheinen die Listen auf **deiner eigenen, gesicherten Webseite** (Cloudflare).
 Home-Assistant-Zugang auf dem Handy abhaken.
 
 > Family Lists ist der Nachfolger des Moduls *Smarte Listen* aus dem [Family Planer](https://github.com/magi1982/ha-family-planer).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-01-panel-mit-kategorien-dark.png">
+  <img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-01-panel-mit-kategorien.png" width="100%" alt="Panel mit Kategorien">
+</picture>
+
+> Die Bilder zeigen die deutsche Oberfläche mit Beispieldaten.
+
+## Das Wichtigste
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-02-webseite-auf-dem-handy.png" width="100%" alt="Webseite auf dem Handy"><br><b>Webseite auf dem Handy</b><br><sub>Die Familie hakt auf dem Handy ab – ohne Zugang zu Home Assistant.</sub></td>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-03-handy-koppeln.png" width="100%" alt="Handy koppeln"><br><b>Handy koppeln</b><br><sub>QR-Code scannen oder 6-stelligen Code eingeben – kein Konto, kein Passwort.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-04-listen-einstellungen.png" width="100%" alt="Listen-Einstellungen"><br><b>Listen-Einstellungen</b><br><sub>Pro Liste wählen: Aus, nur HA oder HA + Web. Private Listen bleiben zu Hause.</sub></td>
+    <td width="50%"></td>
+  </tr>
+</table>
 
 | | |
 |---|---|
@@ -30,9 +63,23 @@ Home-Assistant-Zugang auf dem Handy abhaken.
 - [Danke](#danke)
 
 ## Installation
-1. HACS → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/magi1982/ha-family-lists`, Typ *Integration*.
-2. **Family Lists** installieren, Home Assistant neu starten.
-3. *Einstellungen → Geräte & Dienste → Integration hinzufügen → Family Lists*.
+
+<table>
+  <tr>
+    <td width="58%" valign="top">
+      <ul>
+        <li><b>Home Assistant 2026.11 und neuer:</b> <i>Einstellungen → Marketplace</i> → «Family Lists» suchen → installieren. Noch nicht im Katalog? <i>Marketplace → Über Link hinzufügen</i> → <code>https://github.com/magi1982/ha-family-lists</code></li>
+        <li><b>Home Assistant 2026.3 – 2026.10:</b> HACS → ⋮ → <i>Benutzerdefinierte Repositories</i> → <code>https://github.com/magi1982/ha-family-lists</code>, Typ <i>Integration</i> → installieren → Home Assistant neu starten.</li>
+      </ul>
+      <p><b>Danach:</b> <i>Einstellungen → Geräte &amp; Dienste → Integration hinzufügen → Family Lists</i>.</p>
+    </td>
+    <td width="42%" valign="top">
+      <b>☕ Kaffee spendieren</b>
+      <p>Gefällt dir Family Lists? Ein Kaffee hält magi builds am Laufen – danke!</p>
+      <p><a href="https://buymeacoffee.com/magibuilds"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-FFDD00?style=for-the-badge" alt="Buy me a coffee"></a></p>
+    </td>
+  </tr>
+</table>
 
 In der Seitenleiste erscheint **Family Listen**.
 
@@ -223,7 +270,7 @@ Jede To-do-Liste von Home Assistant funktioniert: Einkaufsliste, Lokale To-do-Li
 
 ## Integration entfernen
 1. *Einstellungen → Geräte & Dienste → Family Lists → ⋮ → Löschen.* Panel, Karte und gespeicherte Kategorien verschwinden. Deine To-do-Listen bleiben.
-2. HACS → Family Lists → ⋮ → *Entfernen*, danach Home Assistant neu starten.
+2. Im Marketplace deinstallieren (oder HACS → Family Lists → ⋮ → *Entfernen*), danach Home Assistant neu starten.
 3. Wenn du die Webseite nutzt: Lösche das Cloudflare-Pages-Projekt und die D1-Datenbank.
 
 ## Entwicklung

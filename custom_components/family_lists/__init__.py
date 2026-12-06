@@ -51,18 +51,19 @@ def card_url(version: str) -> str:
 
 def _manifest_version() -> str:
     import json
-    return json.loads((Path(__file__).parent / "manifest.json").read_text(encoding="utf-8"))["version"]
+    return str(json.loads((Path(__file__).parent / "manifest.json").read_text(encoding="utf-8"))["version"])
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: FamilyListsConfigEntry) -> bool:
     manager = FamilyLists(hass, entry)
     await manager.async_load()
-    manager.sync = WebSync(hass, manager, dict(entry.options))
+    sync = WebSync(hass, manager, dict(entry.options))
+    manager.sync = sync
     entry.runtime_data = manager
     await _register_frontend(hass, manager)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     manager.async_start()
-    manager.sync.start()
+    sync.start()
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
 
@@ -73,7 +74,8 @@ async def _async_reload(hass: HomeAssistant, entry: FamilyListsConfigEntry) -> N
 
 async def async_unload_entry(hass: HomeAssistant, entry: FamilyListsConfigEntry) -> bool:
     manager = entry.runtime_data
-    manager.sync.stop()
+    if manager.sync is not None:
+        manager.sync.stop()
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     await manager.async_stop()
     frontend.async_remove_panel(hass, PANEL_URL)

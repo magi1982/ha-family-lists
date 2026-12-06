@@ -8,11 +8,11 @@ import re
 import secrets
 from collections.abc import Callable
 from datetime import datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_STATE_CHANGED
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
@@ -34,6 +34,9 @@ from .const import (
 )
 from .protocol import COLORS, IdMap, clean_text, list_label
 
+if TYPE_CHECKING:
+    from .sync import WebSync
+
 _LOGGER = logging.getLogger(__name__)
 ITEMS_CACHE_SECONDS = 600
 DEBOUNCE = 2
@@ -45,7 +48,7 @@ class FamilyLists:
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass
         self.entry = entry
-        self._store: Store = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
+        self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
         self.data: dict[str, Any] = {"lists": {}, "ids": {}, "settings": {}, "users": {}}
         self.ids = IdMap()
         self.maps: dict[str, dict[str, str]] = {}
@@ -55,8 +58,8 @@ class FamilyLists:
         self._unsub: Callable[[], None] | None = None
         self._ai_last: dict[str, datetime] = {}
         self._busy: set[str] = set()
-        self._opt_result: dict[str, dict] = {}
-        self.sync = None  # set by __init__ (WebSync)
+        self._opt_result: dict[str, dict[str, Any]] = {}
+        self.sync: WebSync | None = None  # set by __init__
 
     # ------------------------------------------------------------------ settings
     @property
@@ -69,7 +72,7 @@ class FamilyLists:
 
     @property
     def settings(self) -> dict[str, Any]:
-        return self.data.setdefault("settings", {})
+        return cast(dict[str, Any], self.data.setdefault("settings", {}))
 
     @property
     def max_categories(self) -> int:
@@ -129,7 +132,7 @@ class FamilyLists:
             lst = cats.new_list(entity, entity, self.max_categories)
             self.data["lists"][entity] = lst
         lst["max_categories"] = self.max_categories
-        return lst
+        return cast(dict[str, Any], lst)
 
     # ------------------------------------------------------------------ lifecycle
     async def async_load(self) -> None:
@@ -188,11 +191,11 @@ class FamilyLists:
     # ------------------------------------------------------------------ watching the lists
     @staticmethod
     @callback
-    def _is_todo(event_data: dict[str, Any]) -> bool:
+    def _is_todo(event_data: EventStateChangedData) -> bool:
         return str(event_data.get("entity_id", "")).startswith("todo.")
 
     @callback
-    def _on_state(self, event: Event) -> None:
+    def _on_state(self, event: Event[EventStateChangedData]) -> None:
         entity = event.data.get("entity_id")
         if not entity:
             return
@@ -226,7 +229,10 @@ class FamilyLists:
         except Exception as err:  # noqa: BLE001 - a slow cloud list must never block anything
             _LOGGER.debug("Cannot read %s: %s", entity, type(err).__name__)
             return cached[1] if cached else None
-        items = [i for i in ((res or {}).get(entity, {}) or {}).get("items", []) if isinstance(i, dict)]
+        resp = cast(dict[str, Any], res or {})
+        found = resp.get(entity) if isinstance(resp.get(entity), dict) else {}
+        raw = found.get("items") if isinstance(found, dict) else None
+        items = [i for i in (raw if isinstance(raw, list) else []) if isinstance(i, dict)]
         self._items[entity] = (dt_util.utcnow(), items)
         return items
 

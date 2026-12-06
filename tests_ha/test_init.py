@@ -119,3 +119,87 @@ async def test_sensor_and_diagnostics(hass: HomeAssistant, loaded: MockConfigEnt
     diag = await async_get_config_entry_diagnostics(hass, loaded)
     assert diag["options"][CONF_WEB_URL] == "**REDACTED**"
     assert diag["lists"] == 2
+
+
+async def test_unreadable_lists(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
+    manager = loaded.runtime_data
+    hass.states.async_set("todo.baumarkt", "unavailable")
+    assert await manager.async_items("todo.baumarkt") is None
+    assert (await manager.async_refresh("todo.baumarkt"))["assigned"] == 0
+
+    async def broken(call: ServiceCall) -> dict[str, Any]:
+        raise RuntimeError("slow cloud")
+
+    hass.services.async_register("todo", "get_items", broken, supports_response=SupportsResponse.ONLY)
+    hass.states.async_set("todo.baumarkt", "1")
+    assert await manager.async_items("todo.baumarkt") is None
+
+
+async def test_ai_problems_are_ignored(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
+    manager = loaded.runtime_data
+    lst = manager._list("todo.einkauf")
+    assert await manager._ai(lst, ["Milch"], "todo.einkauf") == {}  # no AI task set
+
+    async def broken(call: ServiceCall) -> dict[str, Any]:
+        raise RuntimeError("no quota")
+
+    hass.services.async_register("ai_task", "generate_data", broken, supports_response=SupportsResponse.ONLY)
+    hass.states.async_set("ai_task.helper", "unknown")
+    hass.config_entries.async_update_entry(loaded, options={**loaded.options, CONF_AI_TASK: "ai_task.helper"})
+    await hass.async_block_till_done()
+    manager = loaded.runtime_data
+    assert await manager._ai(manager._list("todo.einkauf"), ["Milch"], "todo.einkauf") == {}
+
+
+async def test_optimize_busy_and_failing(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
+    from unittest.mock import AsyncMock, patch
+
+    manager = loaded.runtime_data
+    manager._busy.add("todo.einkauf")
+    assert await manager.async_optimize("todo.einkauf") is False
+    manager._busy.clear()
+    with patch.object(type(manager), "async_refresh", AsyncMock(side_effect=RuntimeError)):
+        assert await manager.async_optimize("todo.einkauf") is True
+        await hass.async_block_till_done()
+    assert manager._opt_result["todo.einkauf"]["ok"] is False
+    try:
+        await manager.async_optimize("todo.nope")
+    except KeyError:
+        pass
+
+
+async def test_list_events(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
+    manager = loaded.runtime_data
+    hass.states.async_set("todo.neu", "0", {"friendly_name": "Neu"})  # a list appears
+    hass.states.async_remove("todo.neu")  # and goes again
+    await manager.async_save_settings({"modes": {"todo.baumarkt": "off"}, "order": [], "max_categories": 10})
+    hass.states.async_set("todo.baumarkt", "5")  # switched-off lists are not sorted
+    hass.states.async_set("todo.einkauf", "4")
+    hass.states.async_set("todo.einkauf", "5")  # a second change restarts the wait
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=30))
+    await hass.async_block_till_done()
+    assert not manager._timers
+
+
+async def test_user_prefs_are_bounded_and_planer_theme(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
+    manager = loaded.runtime_data
+    for i in range(105):
+        await manager.async_set_user_prefs(f"user{i}", {"theme": "dark"})
+    assert len(manager.data["users"]) == 100
+    assert manager.planer_theme() is None
+    planer = MockConfigEntry(domain="family_planer")
+    planer.add_to_hass(hass)
+    planer.runtime_data = MagicMock(theme=MagicMock(return_value=("space", "glass")))
+    assert manager.planer_theme() == ["space", "glass"]
+    planer.runtime_data.theme.side_effect = RuntimeError
+    assert manager.planer_theme() is None
+
+
+async def test_source_of_a_list(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
+    from homeassistant.helpers import entity_registry as er
+
+    manager = loaded.runtime_data
+    assert manager.source("todo.einkauf") == {"domain": "", "name": ""}
+    reg = er.async_get(hass)
+    reg.async_get_or_create("todo", "not_loaded_integration", "x1", suggested_object_id="fremd")
+    assert manager.source("todo.fremd")["domain"] == "not_loaded_integration"

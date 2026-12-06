@@ -204,7 +204,7 @@ class WebSync:
         for entity in {e for e, _u in (self.manager.ids.lookup(i) or (None, None) for i in done | undone) if e}:
             items = await self.manager.async_items(entity)
             if items is not None:
-                current[entity] = {i["uid"]: i.get("status") for i in items if isinstance(i.get("uid"), str)}
+                current[entity] = {i["uid"]: str(i.get("status")) for i in items if isinstance(i.get("uid"), str)}
         actions = protocol.plan_actions(done, undone, self.manager.ids, current, set(self.manager.web_entities()))
         for act in actions:
             try:

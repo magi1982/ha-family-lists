@@ -41,7 +41,9 @@ class WebSyncSensor(SensorEntity):
 
     @property
     def _sync(self) -> WebSync:
-        return self._entry.runtime_data.sync
+        sync = self._entry.runtime_data.sync
+        assert sync is not None  # set before the platforms are loaded
+        return sync
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(self._sync.add_listener(self.async_write_ha_state))

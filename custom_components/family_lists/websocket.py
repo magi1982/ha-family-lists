@@ -12,7 +12,7 @@ from . import listsettings, qrcodegen
 from .const import DOMAIN
 from .manager import FamilyLists
 from .protocol import COLORS, MAX_DEVICE_NAME, is_id
-from .sync import SyncError
+from .sync import SyncError, WebSync
 
 ENTITY = vol.All(str, vol.Length(min=6, max=255), vol.Match(r"^todo\.[a-z0-9_]+$"))
 CAT_ID = vol.All(str, vol.Length(min=1, max=24), vol.Match(r"^[a-z0-9_]+$"))
@@ -171,7 +171,7 @@ def _qr(text: str) -> list[str]:
     return ["".join("1" if code.get_module(x, y) else "0" for x in range(n)) for y in range(n)]
 
 
-def _web(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]):
+def _web(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> WebSync | None:
     manager = _manager(hass)
     if manager is None or manager.sync is None or manager.sync.cfg is None:
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "web sync off")

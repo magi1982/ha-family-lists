@@ -2,18 +2,27 @@
   <img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/banner.de.png" width="100%" alt="Family Lists – Listen, die sich selbst sortieren">
 </p>
 
-# Family Lists
+<h1 align="center">Listen, die sich selbst sortieren – wie die Abteilungen im Laden.</h1>
+
+<p align="center">Alle To-do-Listen in einem Panel. Neue Einträge landen von selbst in Kategorien – auf Wunsch auch auf deiner eigenen, gesicherten Webseite für die Familie.</p>
 
 <p align="center">
-  <a href="https://github.com/magi1982/ha-family-lists/releases"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmagi1982%2Fha-family-lists%2Fmain%2Fcustom_components%2Ffamily_lists%2Fmanifest.json&amp;query=%24.version&amp;label=version&amp;color=1E63E9" alt="Version"></a>
-  <a href="https://www.home-assistant.io/"><img src="https://img.shields.io/badge/Home%20Assistant-2026.3%2B-18A0D8" alt="Home Assistant"></a>
-  <a href="https://github.com/magi1982/ha-family-lists/actions/workflows/validate.yml"><img src="https://github.com/magi1982/ha-family-lists/actions/workflows/validate.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/magi1982/ha-family-lists/actions/workflows/security.yml"><img src="https://github.com/magi1982/ha-family-lists/actions/workflows/security.yml/badge.svg" alt="Security"></a>
-  <a href="https://github.com/magi1982/ha-family-lists/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-2DA44E" alt="License: MIT"></a>
-  <a href="https://buymeacoffee.com/magibuilds"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-FFDD00" alt="Buy me a coffee"></a>
+  <a href="https://github.com/magi1982/ha-family-lists/releases"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmagi1982%2Fha-family-lists%2Fmain%2Fcustom_components%2Ffamily_lists%2Fmanifest.json&amp;query=%24.version&amp;label=version&amp;color=1E63E9&amp;style=for-the-badge" alt="Version"></a>
+  <a href="https://www.home-assistant.io/"><img src="https://img.shields.io/badge/Home%20Assistant-2026.3%2B-18A0D8?style=for-the-badge" alt="Home Assistant"></a>
+  <a href="https://github.com/magi1982/ha-family-lists/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/magi1982/ha-family-lists/validate.yml?branch=main&amp;label=CI&amp;style=for-the-badge" alt="CI"></a>
+  <a href="https://github.com/magi1982/ha-family-lists/actions/workflows/security.yml"><img src="https://img.shields.io/github/actions/workflow/status/magi1982/ha-family-lists/security.yml?branch=main&amp;label=Security&amp;style=for-the-badge" alt="Security"></a>
+  <a href="https://github.com/magi1982/ha-family-lists/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-2DA44E?style=for-the-badge" alt="License: MIT"></a>
 </p>
 
-<p align="center">🇬🇧 <a href="README.md">English</a> · 🇩🇪 <b>Deutsch</b></p>
+<p align="center">
+  <a href="README.md"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/pill-en-off.png" height="32" alt="English"></a>
+  <a href="README.de.md"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/pill-de-on.png" height="32" alt="Deutsch"></a>
+</p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/stats-de-dark.png">
+  <img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/stats-de-light.png" width="100%" alt="Zahlen">
+</picture>
 
 Smarte Listen für Home Assistant: **jede To-do-Liste** (Einkauf, Baumarkt, To-dos …) in einem Panel in der
 Seitenleiste, mit Einträgen, die sich **selbst in Kategorien sortieren** – wie die Abteilungen im Laden. Auf Wunsch
@@ -22,25 +31,19 @@ Home-Assistant-Zugang auf dem Handy abhaken.
 
 > Family Lists ist der Nachfolger des Moduls *Smarte Listen* aus dem [Family Planer](https://github.com/magi1982/ha-family-planer).
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-01-panel-einkauf-dark.png">
-  <img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-01-panel-einkauf.png" width="100%" alt="Panel mit der Einkaufsliste">
-</picture>
-
 > Die Bilder zeigen die deutsche Oberfläche mit Beispieldaten.
 
 ## Das Wichtigste
 
-<table>
-  <tr>
-    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-02-panel-handy.png" width="100%" alt="Auf dem Handy"><br><b>Auf dem Handy</b><br><sub>Dasselbe Panel auf dem Handy: jede Liste nach Kategorien sortiert.</sub></td>
-    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-03-handy-koppeln.png" width="100%" alt="Handy koppeln"><br><b>Handy koppeln</b><br><sub>Handy für die Webseite koppeln: QR-Code oder 6-stelliger Code, einmal und 10 Minuten gültig.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-04-design-weltall.png" width="100%" alt="Designs"><br><b>Designs</b><br><sub>Design wählen – hier «Weltall». Das Standard-Design folgt Home Assistant.</sub></td>
-    <td width="50%"></td>
-  </tr>
-</table>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/tiles-de-dark.png">
+  <img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/tiles-de-light.png" width="100%" alt="Das Wichtigste">
+</picture>
+
+<p align="center">
+  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=magi1982&repository=ha-family-lists&category=integration"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/btn-install-de.png" height="48" alt="Zu Home Assistant hinzufügen"></a>
+  <a href="https://buymeacoffee.com/magibuilds"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/btn-coffee-de.png" height="48" alt="Kaffee spendieren"></a>
+</p>
 
 | | |
 |---|---|
@@ -64,22 +67,16 @@ Home-Assistant-Zugang auf dem Handy abhaken.
 
 ## Installation
 
-<table>
-  <tr>
-    <td width="58%" valign="top">
-      <ul>
-        <li><b>Home Assistant 2026.11 und neuer:</b> <i>Einstellungen → Marketplace</i> → «Family Lists» suchen → installieren. Noch nicht im Katalog? <i>Marketplace → Über Link hinzufügen</i> → <code>https://github.com/magi1982/ha-family-lists</code></li>
-        <li><b>Home Assistant 2026.3 – 2026.10:</b> HACS → ⋮ → <i>Benutzerdefinierte Repositories</i> → <code>https://github.com/magi1982/ha-family-lists</code>, Typ <i>Integration</i> → installieren → Home Assistant neu starten.</li>
-      </ul>
-      <p><b>Danach:</b> <i>Einstellungen → Geräte &amp; Dienste → Integration hinzufügen → Family Lists</i>.</p>
-    </td>
-    <td width="42%" valign="top">
-      <b>☕ Kaffee spendieren</b>
-      <p>Gefällt dir Family Lists? Ein Kaffee hält magi builds am Laufen – danke!</p>
-      <p><a href="https://buymeacoffee.com/magibuilds"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-FFDD00?style=for-the-badge" alt="Buy me a coffee"></a></p>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=magi1982&repository=ha-family-lists&category=integration"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/btn-install-de.png" height="48" alt="Zu Home Assistant hinzufügen"></a>
+  <a href="https://buymeacoffee.com/magibuilds"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/btn-coffee-de.png" height="48" alt="Kaffee spendieren"></a>
+</p>
+
+  <ul>
+    <li><b>Home Assistant 2026.11 und neuer:</b> <i>Einstellungen → Marketplace</i> → «Family Lists» suchen → installieren. Noch nicht im Katalog? <i>Marketplace → Über Link hinzufügen</i> → <code>https://github.com/magi1982/ha-family-lists</code></li>
+    <li><b>Home Assistant 2026.3 – 2026.10:</b> HACS → ⋮ → <i>Benutzerdefinierte Repositories</i> → <code>https://github.com/magi1982/ha-family-lists</code>, Typ <i>Integration</i> → installieren → Home Assistant neu starten.</li>
+  </ul>
+  <p><b>Danach:</b> <i>Einstellungen → Geräte &amp; Dienste → Integration hinzufügen → Family Lists</i>.</p>
 
 In der Seitenleiste erscheint **Family Listen**.
 
@@ -288,12 +285,12 @@ Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-2
 <!-- magi-builds-more:start:de -->
 ## Mehr von magi builds
 
-| Projekt | Was es macht |
-|---|---|
-| [Family Planer](https://github.com/magi1982/ha-family-planer) | Ämtli mit fairen Münzen, Belohnungen, Kalender, Stundenplan und Tierchen – das Familien-Dashboard für Home Assistant. |
-| [Loxone Logger](https://github.com/magi1982/ha-loxone-logger) | Jeder Loxone-Wert in Home Assistant über den Loxone-UDP-Logger – ohne virtuelle Ausgänge. |
-| [Bifrost](https://github.com/magi1982/ha-bifrost) | Lokale, erklärbare Anwesenheitserkennung: Ist das Haus leer? Mit Sicherheit und Begründung. |
-| [Worldmap](https://github.com/magi1982/ha-worldmap) | Alle Reisen auf einer Karte – aus GPS, Fotos und Google Timeline, mit Reisefilm und Postkarten. |
+<p>
+  <a href="https://github.com/magi1982/ha-family-planer"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/more-fp-de-dark.png"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/more-fp-de-light.png" width="49%" alt="Family Planer"></picture></a>
+  <a href="https://github.com/magi1982/ha-loxone-logger"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/more-ll-de-dark.png"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/more-ll-de-light.png" width="49%" alt="Loxone Logger"></picture></a>
+  <a href="https://github.com/magi1982/ha-bifrost"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/more-bf-de-dark.png"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/more-bf-de-light.png" width="49%" alt="Bifrost"></picture></a>
+  <a href="https://github.com/magi1982/ha-worldmap"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/more-wm-de-dark.png"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/readme/more-wm-de-light.png" width="49%" alt="Worldmap"></picture></a>
+</p>
 <!-- magi-builds-more:end:de -->
 
 ## Lizenz

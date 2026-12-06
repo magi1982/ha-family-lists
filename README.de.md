@@ -237,5 +237,17 @@ CI: hassfest, HACS-Prüfung, Tests, Bandit, ESLint (unsichere DOM-Stellen), Code
 ## Danke
 Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-2.0). QR-Codes: [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) von Project Nayuki (MIT, `qrcodegen.py`). Designs aus dem [Family Planer](https://github.com/magi1982/ha-family-planer).
 
+
+<!-- magi-builds-more:start:de -->
+## Mehr von magi builds
+
+| Projekt | Was es macht |
+|---|---|
+| [Family Planer](https://github.com/magi1982/ha-family-planer) | Ämtli mit fairen Münzen, Belohnungen, Kalender, Stundenplan und Tierchen – das Familien-Dashboard für Home Assistant. |
+| [Loxone Logger](https://github.com/magi1982/ha-loxone-logger) | Jeder Loxone-Wert in Home Assistant über den Loxone-UDP-Logger – ohne virtuelle Ausgänge. |
+| [Bifrost](https://github.com/magi1982/ha-bifrost) | Lokale, erklärbare Anwesenheitserkennung: Ist das Haus leer? Mit Sicherheit und Begründung. |
+| [Worldmap](https://github.com/magi1982/ha-worldmap) | Alle Reisen auf einer Karte – aus GPS, Fotos und Google Timeline, mit Reisefilm und Postkarten. |
+<!-- magi-builds-more:end:de -->
+
 ## Lizenz
 MIT

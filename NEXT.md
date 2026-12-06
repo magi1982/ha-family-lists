@@ -303,3 +303,11 @@ Home Assistant, Listen oder Familie). Seitentitel neutral, `noindex` bleibt.
   eigene Bestätigung in HA.
 - Idee: Reihenfolge der Kategorien pro Laden (Weg durch den Laden).
 - Idee: Automatische Klick-Tests des Panels im CI (Playwright, Beispieldaten).
+
+## #12 Downloads zählen über Release-zip (Idee 06.12.; noch kein Code)
+- **Was:** Bei jedem Release hängt ein Workflow automatisch ein zip an (`family_lists.zip` mit dem Inhalt von `custom_components/family_lists`). In `hacs.json` kommen `"zip_release": true` und `"filename": "family_lists.zip"`. HACS lädt dann genau dieses zip.
+- **Warum:** Heute zählt GitHub keine Installationen (keine Release-Dateien → 0 Downloads; HACS lädt das Repo-Archiv, das wird nicht gezählt). Mit dem zip zählt GitHub jeden Download pro Release (`download_count` über die API).
+- **Grenzen:** zählt Downloads, nicht Nutzer – jedes Update zählt neu; manuelle Installationen fehlen. Für aktive Installationen zusätzlich die Home-Assistant-Analytics anschauen (nur Nutzer mit eingeschalteten Analytics, also eine Untergrenze).
+- **Prüfen bei der Umsetzung:** Release-Workflow erweitern (zip bauen + anhängen), Version im zip = Tag; HACS-Validierung und hassfest grün; Test, der `hacs.json` und den Dateinamen prüft; README EN/DE: Installation unverändert.
+- **Optional:** kleines Skript `tools/download_stats.py` (Downloads pro Release, nur lesend, ohne Token) oder Anzeige im Diagnose-Download.
+- **Einstellung nötig?** Nein – betrifft nur die Auslieferung, nicht die Nutzer.

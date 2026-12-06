@@ -6,7 +6,7 @@ Smart lists for Home Assistant: **every to-do list** (shopping, DIY store, to-do
 that **sort themselves into categories** – like the aisles in a shop. Optionally, the lists appear on **your own,
 secure web page** (Cloudflare), where family members without Home Assistant access can tick items off on their phone.
 
-> Family Lists is the successor of the *Smart lists* module of [Family Planer](https://github.com/magi1982/family-planer).
+> Family Lists is the successor of the *Smart lists* module of [Family Planer](https://github.com/magi1982/ha-family-planer).
 
 | | |
 |---|---|
@@ -195,7 +195,7 @@ node --test tests/js/*.test.mjs                 # designs, category colours (con
 CI: hassfest, HACS validation, tests, Bandit, ESLint (unsafe DOM sinks), CodeQL (GitHub default setup), Dependabot.
 
 ## Credits
-Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-2.0). QR codes: [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) by Project Nayuki (MIT, `qrcodegen.py`). Designs from [Family Planer](https://github.com/magi1982/family-planer).
+Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-2.0). QR codes: [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) by Project Nayuki (MIT, `qrcodegen.py`). Designs from [Family Planer](https://github.com/magi1982/ha-family-planer).
 
 ## License
 MIT

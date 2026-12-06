@@ -7,7 +7,7 @@ Seitenleiste, mit Einträgen, die sich **selbst in Kategorien sortieren** – wi
 erscheinen die Listen auf **deiner eigenen, gesicherten Webseite** (Cloudflare). Dort können Familienmitglieder ohne
 Home-Assistant-Zugang auf dem Handy abhaken.
 
-> Family Lists ist der Nachfolger des Moduls *Smarte Listen* aus dem [Family Planer](https://github.com/magi1982/family-planer).
+> Family Lists ist der Nachfolger des Moduls *Smarte Listen* aus dem [Family Planer](https://github.com/magi1982/ha-family-planer).
 
 | | |
 |---|---|
@@ -197,7 +197,7 @@ node --test tests/js/*.test.mjs                 # Designs, Kategorie-Farben (Kon
 CI: hassfest, HACS-Prüfung, Tests, Bandit, ESLint (unsichere DOM-Stellen), CodeQL (GitHub-Standard-Setup), Dependabot.
 
 ## Danke
-Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-2.0). QR-Codes: [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) von Project Nayuki (MIT, `qrcodegen.py`). Designs aus dem [Family Planer](https://github.com/magi1982/family-planer).
+Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-2.0). QR-Codes: [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) von Project Nayuki (MIT, `qrcodegen.py`). Designs aus dem [Family Planer](https://github.com/magi1982/ha-family-planer).
 
 ## Lizenz
 MIT

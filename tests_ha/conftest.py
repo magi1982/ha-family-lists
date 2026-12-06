@@ -34,13 +34,19 @@ def auto_enable_custom_integrations(enable_custom_integrations: Any) -> None:
     """Load the integration from custom_components."""
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
+def no_frontend_package(hass: HomeAssistant) -> None:
+    """The test environment has no frontend package: count frontend and panel_custom as set up."""
+    hass.config.components.update({"frontend", "panel_custom"})
+
+
+@pytest.fixture(autouse=True)
 def frontend() -> Generator[dict[str, MagicMock]]:
     with (
-        patch("custom_components.family_lists.panel_custom.async_register_panel", AsyncMock()) as panel,
-        patch("custom_components.family_lists.frontend.add_extra_js_url") as add_js,
-        patch("custom_components.family_lists.frontend.async_remove_panel") as remove_panel,
-        patch("custom_components.family_lists.frontend.remove_extra_js_url") as remove_js,
+        patch("homeassistant.components.panel_custom.async_register_panel", AsyncMock()) as panel,
+        patch("homeassistant.components.frontend.add_extra_js_url") as add_js,
+        patch("homeassistant.components.frontend.async_remove_panel") as remove_panel,
+        patch("homeassistant.components.frontend.remove_extra_js_url") as remove_js,
     ):
         yield {"panel": panel, "add_js": add_js, "remove_panel": remove_panel, "remove_js": remove_js}
 
@@ -68,7 +74,6 @@ def todo_calls(hass: HomeAssistant) -> list[ServiceCall]:
 @pytest.fixture
 async def http(hass: HomeAssistant) -> None:
     assert await async_setup_component(hass, "http", {})
-    hass.config.components.update({"frontend", "panel_custom"})
 
 
 @pytest.fixture

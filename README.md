@@ -4,8 +4,6 @@
 
 <h1 align="center">Lists that sort themselves – like the aisles in your shop.</h1>
 
-<p align="center">Every to-do list in one panel. New items go into categories by themselves – optionally on your own secure web page for the family.</p>
-
 <p align="center">
   <a href="https://github.com/magi1982/ha-family-lists/releases"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmagi1982%2Fha-family-lists%2Fmain%2Fcustom_components%2Ffamily_lists%2Fmanifest.json&amp;query=%24.version&amp;label=version&amp;color=1E63E9&amp;style=for-the-badge" alt="Version"></a>
   <a href="https://www.home-assistant.io/"><img src="https://img.shields.io/badge/Home%20Assistant-2026.3%2B-18A0D8?style=for-the-badge" alt="Home Assistant"></a>

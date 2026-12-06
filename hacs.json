@@ -1,1 +1,7 @@
-{"name": "Family Lists", "render_readme": true, "homeassistant": "2026.3.0"}
+{
+  "name": "Family Lists",
+  "render_readme": true,
+  "homeassistant": "2026.3.0",
+  "zip_release": true,
+  "filename": "family_lists.zip"
+}

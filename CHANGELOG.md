@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 – 2026-12-06
+- **Release zip for HACS:** every release now has the file `family_lists.zip`. HACS downloads this file (`hacs.json`: `zip_release`). GitHub counts the downloads per release. Install and update stay the same.
+- Tests: `hacs.json` and the release workflow are checked for the zip.
+
 ## 0.5.1 – 2026-12-06
 - **Marketplace ready:** README (English and German) with "At a glance" (what it does, who it is for, what it replaces), quick start, compatibility and FAQ.
 - **`llms.txt`:** a short summary for AI assistants. A documentation website on GitHub Pages (English and German) is built from the README.

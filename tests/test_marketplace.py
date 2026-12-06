@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 NAME = "Family Lists"
-VERSION = "0.5.1"
+VERSION = "0.5.2"
 
 
 def _manifest() -> dict:

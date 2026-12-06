@@ -1,0 +1,87 @@
+rules:
+  # Bronze
+  action-setup:
+    status: exempt
+    comment: The integration has no actions (services); the panel uses its own websocket commands.
+  appropriate-polling: done
+  brands: done
+  common-modules: done
+  config-flow: done
+  config-flow-test-coverage: done
+  dependency-transparency: done
+  docs-actions:
+    status: exempt
+    comment: The integration has no actions (services).
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure:
+    status: exempt
+    comment: Nothing to connect to at setup; the optional web page is set up later in the options and shows its state in a sensor.
+  test-before-setup:
+    status: exempt
+    comment: No device or service is needed to start; the web sync reports its state in the sensor and retries on its own.
+  unique-config-entry: done
+  # Silver
+  action-exceptions:
+    status: exempt
+    comment: The integration has no actions (services).
+  config-entry-unloading: done
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
+  entity-unavailable:
+    status: exempt
+    comment: The only entity is the sensor that shows the state of the web sync itself (off, waiting, ok, error).
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates: done
+  reauthentication-flow: done
+  test-coverage: done
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery:
+    status: exempt
+    comment: A service integration without devices on the network.
+  discovery-update-info:
+    status: exempt
+    comment: No discovery (see discovery).
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: exempt
+    comment: One service device per entry; lists are not devices.
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default:
+    status: exempt
+    comment: The only entity (web sync state) is useful for everyone who uses the web page and shows "off" otherwise.
+  entity-translations: done
+  exception-translations:
+    status: exempt
+    comment: The integration raises no user-facing exceptions; panel commands answer with websocket error codes.
+  icon-translations: done
+  reconfiguration-flow:
+    status: exempt
+    comment: All settings are options and can be changed at any time in the options flow; the entry has no data.
+  repair-issues:
+    status: exempt
+    comment: The only problem that needs the user (a refused Cloudflare Access token) uses the reauthentication flow.
+  stale-devices:
+    status: exempt
+    comment: One service device per entry, removed together with the entry.
+  # Platinum
+  async-dependency:
+    status: exempt
+    comment: No external library – the integration uses Home Assistant and the Python standard library only.
+  inject-websession: done
+  strict-typing: done

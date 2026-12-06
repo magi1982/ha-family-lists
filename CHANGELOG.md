@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+- **Renew the Cloudflare Access token in Home Assistant:** when Cloudflare Access refuses the service token (401, 403 or a login redirect), Home Assistant shows a notice under *Settings → Devices & services* and asks for a new token. The web page works again without opening the options.
+- The log says once when the web sync works again after errors.
+- Icons of the sensor *Web sync* follow its state (off, waiting, ok, error).
+- README: data updates, supported lists, use cases with an example automation, troubleshooting, known limitations and removal (English and German).
+- `quality_scale.yaml`: the integration meets every rule of the Home Assistant quality scale up to **Platinum** (self-assessed; rules that do not apply are marked exempt with a reason).
+- Tests: new tests that run inside Home Assistant (setup, options, reauthentication, sorting, panel API, web sync, sensor, diagnostics); the setup dialog is fully covered and total coverage ≥ 95 % is checked in CI. The whole integration passes `mypy --strict`.
+
 ## 0.4.3
 - *Clear done* on lists that keep completed items (e.g. Alexa reports success but the items come back): whatever is
   still there after the refresh is **hidden** in the panel, the card and on the web page. An item that is ticked open

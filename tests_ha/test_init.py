@@ -132,6 +132,8 @@ async def test_unreadable_lists(hass: HomeAssistant, loaded: MockConfigEntry) ->
 
     hass.services.async_register("todo", "get_items", broken, supports_response=SupportsResponse.ONLY)
     hass.states.async_set("todo.baumarkt", "1")
+    assert await manager.async_items("todo.baumarkt") == [{"uid": "b1", "summary": "Schrauben", "status": "needs_action"}]  # last good answer
+    manager.forget_items_cache("todo.baumarkt")
     assert await manager.async_items("todo.baumarkt") is None
 
 

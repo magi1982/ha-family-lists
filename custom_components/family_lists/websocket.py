@@ -1,7 +1,7 @@
 """Websocket API for the panel. Ticking items off uses the normal to-do services of Home Assistant."""
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
@@ -21,7 +21,7 @@ CAT_ID = vol.All(str, vol.Length(min=1, max=24), vol.Match(r"^[a-z0-9_]+$"))
 def _manager(hass: HomeAssistant) -> FamilyLists | None:
     for entry in hass.config_entries.async_entries(DOMAIN):
         if entry.state is ConfigEntryState.LOADED:
-            return entry.runtime_data
+            return cast(FamilyLists, entry.runtime_data)
     return None
 
 

@@ -25,6 +25,7 @@ secure web page** (Cloudflare), where family members without Home Assistant acce
 - [Web page](#web-page)
 - [How the web sync is secured](#how-the-web-sync-is-secured)
 - [Privacy](#privacy)
+- [Data updates](#data-updates) · [Supported lists](#supported-lists) · [Use cases](#use-cases-and-examples) · [Troubleshooting](#troubleshooting) · [Limitations](#known-limitations) · [Remove](#remove-the-integration)
 - [Development](#development)
 - [Credits](#credits)
 
@@ -185,6 +186,44 @@ Details and the review table: [SECURITY.md](SECURITY.md).
 - The web page stores only list names, item texts, categories, done flags and the names you give paired devices – no names of people, no IP addresses, no other data from your home.
 - Lists set to *Off* or *HA* never leave Home Assistant.
 - Diagnostics contain only counts and settings without keys, tokens, address or list contents.
+
+## Data updates
+- Lists: Home Assistant tells Family Lists when a to-do list changes. After a short wait (a few seconds) the list is sorted again. Nothing is polled.
+- Web page (optional): every *interval* seconds (30–900, default 60) Home Assistant uploads the shared lists and fetches the items that were ticked on the web page. The sensor *Web sync* shows the state.
+
+## Supported lists
+Every Home Assistant to-do list works: Shopping list, Local to-do, Alexa, Google Tasks, Todoist, CalDAV and others. Lists of the Family Planer start switched off.
+
+## Use cases and examples
+- One shopping list for the family, sorted like the aisles of your shop.
+- A DIY store list and a pharmacy list next to it, each with its own categories.
+- Family members without a Home Assistant account tick items off on the web page in the shop.
+- Example automation – tell the family when the shopping list gets long:
+  ```yaml
+  triggers:
+    - trigger: numeric_state
+      entity_id: todo.shopping_list
+      above: 15
+  actions:
+    - action: notify.notify
+      data:
+        message: "The shopping list has {{ states('todo.shopping_list') }} items."
+  ```
+
+## Troubleshooting
+- **A list is missing:** open *Lists → Settings* in the panel and switch the list on.
+- **Items land in "Other":** move them once to the right category; the list remembers it. Or press *Optimise* (with an AI task set in the options).
+- **Sensor *Web sync* shows *error*:** the attribute `last_error` names the reason (`timeout`, `network`, `http_401`, `redirect`, …). Check the address of the web page and that the Worker runs.
+- **Cloudflare Access refuses the token:** Home Assistant asks you under *Settings → Devices & services* to enter a new service token.
+
+## Known limitations
+- The web page shows only lists that you share with it; it can only tick items, not add or delete them.
+- Some lists keep completed items (for example Alexa). Family Lists then hides them in the panel, the card and on the web page.
+
+## Remove the integration
+1. *Settings → Devices & services → Family Lists → ⋮ → Delete.* The panel, the card and the stored categories go away. Your to-do lists stay.
+2. HACS → Family Lists → ⋮ → *Remove*, then restart Home Assistant.
+3. If you use the web page: delete the Cloudflare Pages project and the D1 database.
 
 ## Development
 ```bash

@@ -188,6 +188,44 @@ Details und die Prüftabelle: [SECURITY.md](SECURITY.md).
 - Listen auf *Aus* oder *HA* verlassen Home Assistant nie.
 - Die Diagnose enthält nur Zahlen und Einstellungen ohne Schlüssel, Token, Adresse oder Listeninhalte.
 
+## Aktualisierung der Daten
+- Listen: Home Assistant meldet Family Lists jede Änderung einer To-do-Liste. Nach einer kurzen Wartezeit (wenige Sekunden) wird die Liste neu sortiert. Nichts wird abgefragt.
+- Webseite (optional): Alle *Intervall* Sekunden (30–900, Standard 60) lädt Home Assistant die geteilten Listen hoch und holt die Einträge, die auf der Webseite abgehakt wurden. Der Sensor *Web-Sync* zeigt den Zustand.
+
+## Unterstützte Listen
+Jede To-do-Liste von Home Assistant funktioniert: Einkaufsliste, Lokale To-do-Liste, Alexa, Google Tasks, Todoist, CalDAV und andere. Listen des Family Planers starten ausgeschaltet.
+
+## Anwendungsfälle und Beispiele
+- Eine Einkaufsliste für die Familie, sortiert wie die Gänge in deinem Laden.
+- Daneben eine Baumarkt- und eine Apothekenliste, jede mit eigenen Kategorien.
+- Familienmitglieder ohne Home-Assistant-Konto haken im Laden auf der Webseite ab.
+- Beispiel-Automation – die Familie informieren, wenn die Einkaufsliste lang wird:
+  ```yaml
+  triggers:
+    - trigger: numeric_state
+      entity_id: todo.shopping_list
+      above: 15
+  actions:
+    - action: notify.notify
+      data:
+        message: "Die Einkaufsliste hat {{ states('todo.shopping_list') }} Einträge."
+  ```
+
+## Fehlerbehebung
+- **Eine Liste fehlt:** Öffne im Panel *Listen → Einstellungen* und schalte die Liste ein.
+- **Einträge landen bei „Andere“:** Verschiebe sie einmal in die richtige Kategorie; die Liste merkt es sich. Oder drücke *Optimieren* (mit einer KI-Aufgabe in den Optionen).
+- **Sensor *Web-Sync* zeigt *Fehler*:** Das Attribut `last_error` nennt den Grund (`timeout`, `network`, `http_401`, `redirect`, …). Prüfe die Adresse der Webseite und ob der Worker läuft.
+- **Cloudflare Access lehnt das Token ab:** Home Assistant fragt dich unter *Einstellungen → Geräte & Dienste* nach einem neuen Service-Token.
+
+## Bekannte Grenzen
+- Die Webseite zeigt nur Listen, die du mit ihr teilst; sie kann Einträge nur abhaken, nicht hinzufügen oder löschen.
+- Manche Listen behalten erledigte Einträge (zum Beispiel Alexa). Family Lists blendet sie dann im Panel, in der Karte und auf der Webseite aus.
+
+## Integration entfernen
+1. *Einstellungen → Geräte & Dienste → Family Lists → ⋮ → Löschen.* Panel, Karte und gespeicherte Kategorien verschwinden. Deine To-do-Listen bleiben.
+2. HACS → Family Lists → ⋮ → *Entfernen*, danach Home Assistant neu starten.
+3. Wenn du die Webseite nutzt: Lösche das Cloudflare-Pages-Projekt und die D1-Datenbank.
+
 ## Entwicklung
 ```bash
 pip install pytest && pytest -q tests           # Protokoll, Kategorien, Signaturen Python <-> Worker

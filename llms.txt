@@ -1,0 +1,47 @@
+# Family Lists
+
+> Family Lists shows every to-do list of Home Assistant in one panel and sorts the items into categories, like the aisles in a shop. A dashboard card and an optional secure web page are included.
+
+Family Lists is a Home Assistant custom integration by magi1982 (magi builds). License: MIT. Languages: English and German.
+Who it is for: Households that share shopping or to-do lists and want them sorted – also for family members without a Home Assistant login.
+What it replaces: It is not a new list service. It works on top of the lists you already have (for example Microsoft To Do, Google Tasks, Bring!, Todoist or the local shopping list).
+
+## Features
+- One sidebar panel for all todo lists of Home Assistant
+- Items sort themselves into categories and learn from every move
+- Dashboard card (Lovelace custom card) included
+- Optional secure web page on your own Cloudflare account for people without Home Assistant
+- Works with Microsoft To Do, Google Tasks, Bring!, AnyList, Todoist and the local shopping list
+- Diagnostics, repairs, German and English
+
+## Installation
+- Home Assistant 2026.11+: Settings → Marketplace → search "Family Lists" (or add https://github.com/magi1982/ha-family-lists by link).
+- Older Home Assistant (2026.3+): HACS → Custom repositories → https://github.com/magi1982/ha-family-lists (type Integration).
+- My Home Assistant link: https://my.home-assistant.io/redirect/hacs_repository/?owner=magi1982&repository=ha-family-lists&category=integration
+- Then: Settings → Devices & services → Add integration → Family Lists.
+
+## Compatibility
+- Home Assistant: 2026.3 or newer (Marketplace: 2026.11 or newer; older versions: HACS)
+- Install types: Home Assistant OS, Container, Core and Supervised. No app (add-on) needed.
+- Lists: Every `todo.*` entity of Home Assistant.
+- Web page (optional): A free Cloudflare account (Workers, D1, Access).
+- Languages: German and English.
+- Limits: The web page can only tick items. It cannot add or delete them.
+
+## FAQ
+- How can I share a shopping list with my family in Home Assistant? → Install Family Lists. Every family member with Home Assistant sees the lists in the panel or on a dashboard card. Family members without Home Assistant can use the optional secure web page.
+- How do I sort my shopping list by shop aisle in Home Assistant? → Family Lists sorts items into categories by itself. Move an item once and the list remembers it. An optional AI task helps with unknown items.
+- Does it work with Bring!, Microsoft To Do or Google Tasks? → Yes, if the list is a `todo` entity in Home Assistant. Family Lists reads and writes through Home Assistant.
+- Is the web page safe? → The web page is optional. It runs on your own Cloudflare account behind Cloudflare Access. Each phone is paired once. See the section about security.
+
+## Links
+- [README (English)](https://github.com/magi1982/ha-family-lists#readme)
+- [README (Deutsch)](https://github.com/magi1982/ha-family-lists/blob/main/README.de.md)
+- [Documentation website](https://magi1982.github.io/ha-family-lists/)
+- [Changelog](https://github.com/magi1982/ha-family-lists/blob/main/CHANGELOG.md)
+- [Issues](https://github.com/magi1982/ha-family-lists/issues)
+- [Releases](https://github.com/magi1982/ha-family-lists/releases)
+- [Security policy](https://github.com/magi1982/ha-family-lists/blob/main/SECURITY.md)
+
+## Keywords
+home assistant shopping list, shared family shopping list, todo list sorting, grocery list by aisle, lovelace custom card, bring, microsoft to do, google tasks

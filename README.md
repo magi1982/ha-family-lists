@@ -30,6 +30,14 @@ secure web page** (Cloudflare), where family members without Home Assistant acce
 
 > The screenshots show the German interface with sample data. With Home Assistant set to English, everything appears in English.
 
+<!-- magi-glance:start -->
+### At a glance
+
+- **What it does:** Family Lists shows every to-do list of Home Assistant in one panel and sorts the items into categories, like the aisles in a shop. A dashboard card and an optional secure web page are included.
+- **Who it is for:** Households that share shopping or to-do lists and want them sorted – also for family members without a Home Assistant login.
+- **What it replaces:** It is not a new list service. It works on top of the lists you already have (for example Microsoft To Do, Google Tasks, Bring!, Todoist or the local shopping list).
+<!-- magi-glance:end -->
+
 ## Highlights
 
 <picture>
@@ -278,6 +286,45 @@ CI: hassfest, HACS validation, tests, Bandit, ESLint (unsafe DOM sinks), CodeQL 
 ## Credits
 Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-2.0). QR codes: [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) by Project Nayuki (MIT, `qrcodegen.py`). Designs from [Family Planer](https://github.com/magi1982/ha-family-planer).
 
+
+<!-- magi-marketplace:start -->
+## Quick start
+
+1. Install **Family Lists** from the Marketplace (*Settings → Marketplace*) or with the button above.
+2. Open *Settings → Devices & services → Add integration → Family Lists*.
+3. Open **Family Lists** in the sidebar. Your lists are there and sort themselves.
+
+## Compatibility
+
+| Item | Details |
+|---|---|
+| Home Assistant | 2026.3 or newer (Marketplace: 2026.11 or newer; older versions: HACS) |
+| Install types | Home Assistant OS, Container, Core and Supervised. No app (add-on) needed. |
+| Lists | Every `todo.*` entity of Home Assistant. |
+| Web page (optional) | A free Cloudflare account (Workers, D1, Access). |
+| Languages | German and English. |
+| Limits | The web page can only tick items. It cannot add or delete them. |
+
+## FAQ
+
+### How can I share a shopping list with my family in Home Assistant?
+
+Install Family Lists. Every family member with Home Assistant sees the lists in the panel or on a dashboard card. Family members without Home Assistant can use the optional secure web page.
+
+### How do I sort my shopping list by shop aisle in Home Assistant?
+
+Family Lists sorts items into categories by itself. Move an item once and the list remembers it. An optional AI task helps with unknown items.
+
+### Does it work with Bring!, Microsoft To Do or Google Tasks?
+
+Yes, if the list is a `todo` entity in Home Assistant. Family Lists reads and writes through Home Assistant.
+
+### Is the web page safe?
+
+The web page is optional. It runs on your own Cloudflare account behind Cloudflare Access. Each phone is paired once. See the section about security.
+
+Documentation website: [https://magi1982.github.io/ha-family-lists/](https://magi1982.github.io/ha-family-lists/) · Summary for AI assistants: [llms.txt](llms.txt)
+<!-- magi-marketplace:end -->
 
 <!-- magi-builds-more:start:en -->
 ## More from magi builds

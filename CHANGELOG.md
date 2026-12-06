@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 – 2026-12-06
+- **Marketplace ready:** README (English and German) with "At a glance" (what it does, who it is for, what it replaces), quick start, compatibility and FAQ.
+- **`llms.txt`:** a short summary for AI assistants. A documentation website on GitHub Pages (English and German) is built from the README.
+- Issue templates for bugs and ideas, `CONTRIBUTING.md`.
+- Tests: version, changelog and the new findability files are checked.
+
 ## 0.5.0
 - **Renew the Cloudflare Access token in Home Assistant:** when Cloudflare Access refuses the service token (401, 403 or a login redirect), Home Assistant shows a notice under *Settings → Devices & services* and asks for a new token. The web page works again without opening the options.
 - The log says once when the web sync works again after errors.

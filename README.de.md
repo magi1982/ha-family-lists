@@ -31,6 +31,14 @@ Home-Assistant-Zugang auf dem Handy abhaken.
 
 > Die Bilder zeigen die deutsche Oberfläche mit Beispieldaten.
 
+<!-- magi-glance:start -->
+### Auf einen Blick
+
+- **Was es macht:** Family Lists zeigt alle To-do-Listen von Home Assistant in einem Panel und sortiert die Einträge in Kategorien, wie die Gänge im Laden. Eine Dashboard-Karte und eine optionale, sichere Webseite gehören dazu.
+- **Für wen:** Haushalte, die Einkaufs- oder To-do-Listen teilen und sie sortiert haben wollen – auch für Familienmitglieder ohne Home-Assistant-Zugang.
+- **Was es ersetzt:** Es ist kein neuer Listen-Dienst. Es arbeitet mit den Listen, die du schon hast (zum Beispiel Microsoft To Do, Google Tasks, Bring!, Todoist oder die lokale Einkaufsliste).
+<!-- magi-glance:end -->
+
 ## Das Wichtigste
 
 <picture>
@@ -279,6 +287,45 @@ CI: hassfest, HACS-Prüfung, Tests, Bandit, ESLint (unsichere DOM-Stellen), Code
 ## Danke
 Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-2.0). QR-Codes: [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) von Project Nayuki (MIT, `qrcodegen.py`). Designs aus dem [Family Planer](https://github.com/magi1982/ha-family-planer).
 
+
+<!-- magi-marketplace:start -->
+## Schnellstart
+
+1. Installiere **Family Lists** im Marketplace (*Einstellungen → Marketplace*) oder mit dem Knopf oben.
+2. Öffne *Einstellungen → Geräte & Dienste → Integration hinzufügen → Family Lists*.
+3. Öffne **Family Listen** in der Seitenleiste. Deine Listen sind da und sortieren sich selbst.
+
+## Kompatibilität
+
+| Punkt | Details |
+|---|---|
+| Home Assistant | 2026.3 oder neuer (Marketplace: ab 2026.11; ältere Versionen: HACS) |
+| Installationsarten | Home Assistant OS, Container, Core und Supervised. Keine App (Add-on) nötig. |
+| Listen | Jede `todo.*`-Entität von Home Assistant. |
+| Webseite (optional) | Ein kostenloses Cloudflare-Konto (Workers, D1, Access). |
+| Sprachen | Deutsch und Englisch. |
+| Grenzen | Die Webseite kann Einträge nur abhaken. Sie kann keine hinzufügen oder löschen. |
+
+## Häufige Fragen
+
+### Wie teile ich in Home Assistant eine Einkaufsliste mit meiner Familie?
+
+Installiere Family Lists. Jedes Familienmitglied mit Home Assistant sieht die Listen im Panel oder auf einer Dashboard-Karte. Familienmitglieder ohne Home Assistant nutzen die optionale, sichere Webseite.
+
+### Wie sortiere ich meine Einkaufsliste in Home Assistant nach den Gängen im Laden?
+
+Family Lists sortiert Einträge selbst in Kategorien. Verschiebe einen Eintrag einmal, dann merkt sich die Liste das. Eine optionale AI-Task hilft bei unbekannten Einträgen.
+
+### Funktioniert es mit Bring!, Microsoft To Do oder Google Tasks?
+
+Ja, wenn die Liste in Home Assistant eine `todo`-Entität ist. Family Lists liest und schreibt über Home Assistant.
+
+### Ist die Webseite sicher?
+
+Die Webseite ist optional. Sie läuft auf deinem eigenen Cloudflare-Konto hinter Cloudflare Access. Jedes Handy wird einmal gekoppelt. Siehe den Abschnitt zur Sicherheit.
+
+Dokumentation als Webseite: [https://magi1982.github.io/ha-family-lists/](https://magi1982.github.io/ha-family-lists/) · Zusammenfassung für KI-Assistenten: [llms.txt](llms.txt)
+<!-- magi-marketplace:end -->
 
 <!-- magi-builds-more:start:de -->
 ## Mehr von magi builds

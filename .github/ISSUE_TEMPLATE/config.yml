@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas (Discussions)
+    url: https://github.com/magi1982/ha-family-lists/discussions
+    about: Ask questions and share how you use Family Lists.
+  - name: Security problem
+    url: https://github.com/magi1982/ha-family-lists/security/policy
+    about: Report security problems privately, not as an issue.

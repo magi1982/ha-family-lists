@@ -22,8 +22,8 @@ secure web page** (Cloudflare), where family members without Home Assistant acce
 > Family Lists is the successor of the *Smart lists* module of [Family Planer](https://github.com/magi1982/ha-family-planer).
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-01-panel-mit-kategorien-dark.png">
-  <img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-01-panel-mit-kategorien.png" width="100%" alt="Panel with categories">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-01-panel-einkauf-dark.png">
+  <img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-01-panel-einkauf.png" width="100%" alt="Panel with the shopping list">
 </picture>
 
 > The screenshots show the German interface with sample data. With Home Assistant set to English, everything appears in English.
@@ -32,11 +32,11 @@ secure web page** (Cloudflare), where family members without Home Assistant acce
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-02-webseite-auf-dem-handy.png" width="100%" alt="Web page on the phone"><br><b>Web page on the phone</b><br><sub>The family ticks items off on the phone – without access to Home Assistant.</sub></td>
-    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-03-handy-koppeln.png" width="100%" alt="Pair a phone"><br><b>Pair a phone</b><br><sub>Scan the QR code or type the 6-digit code – no account, no password.</sub></td>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-02-panel-handy.png" width="100%" alt="On the phone"><br><b>On the phone</b><br><sub>The same panel on a phone: every list sorted into categories.</sub></td>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-03-handy-koppeln.png" width="100%" alt="Pair a phone"><br><b>Pair a phone</b><br><sub>Pair a phone for the web page: QR code or 6-digit code, valid once for 10 minutes.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-04-listen-einstellungen.png" width="100%" alt="List settings"><br><b>List settings</b><br><sub>Choose per list: Off, HA only or HA + Web. Private lists stay at home.</sub></td>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-04-design-weltall.png" width="100%" alt="Designs"><br><b>Designs</b><br><sub>Choose a design – here “Space”. The standard design follows Home Assistant.</sub></td>
     <td width="50%"></td>
   </tr>
 </table>

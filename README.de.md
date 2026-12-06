@@ -23,8 +23,8 @@ Home-Assistant-Zugang auf dem Handy abhaken.
 > Family Lists ist der Nachfolger des Moduls *Smarte Listen* aus dem [Family Planer](https://github.com/magi1982/ha-family-planer).
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-01-panel-mit-kategorien-dark.png">
-  <img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-01-panel-mit-kategorien.png" width="100%" alt="Panel mit Kategorien">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-01-panel-einkauf-dark.png">
+  <img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-01-panel-einkauf.png" width="100%" alt="Panel mit der Einkaufsliste">
 </picture>
 
 > Die Bilder zeigen die deutsche Oberfläche mit Beispieldaten.
@@ -33,11 +33,11 @@ Home-Assistant-Zugang auf dem Handy abhaken.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-02-webseite-auf-dem-handy.png" width="100%" alt="Webseite auf dem Handy"><br><b>Webseite auf dem Handy</b><br><sub>Die Familie hakt auf dem Handy ab – ohne Zugang zu Home Assistant.</sub></td>
-    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-03-handy-koppeln.png" width="100%" alt="Handy koppeln"><br><b>Handy koppeln</b><br><sub>QR-Code scannen oder 6-stelligen Code eingeben – kein Konto, kein Passwort.</sub></td>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-02-panel-handy.png" width="100%" alt="Auf dem Handy"><br><b>Auf dem Handy</b><br><sub>Dasselbe Panel auf dem Handy: jede Liste nach Kategorien sortiert.</sub></td>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-03-handy-koppeln.png" width="100%" alt="Handy koppeln"><br><b>Handy koppeln</b><br><sub>Handy für die Webseite koppeln: QR-Code oder 6-stelliger Code, einmal und 10 Minuten gültig.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-04-listen-einstellungen.png" width="100%" alt="Listen-Einstellungen"><br><b>Listen-Einstellungen</b><br><sub>Pro Liste wählen: Aus, nur HA oder HA + Web. Private Listen bleiben zu Hause.</sub></td>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/magi1982/ha-family-lists/main/docs/images/screenshot-04-design-weltall.png" width="100%" alt="Designs"><br><b>Designs</b><br><sub>Design wählen – hier «Weltall». Das Standard-Design folgt Home Assistant.</sub></td>
     <td width="50%"></td>
   </tr>
 </table>

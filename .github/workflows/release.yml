@@ -12,6 +12,8 @@ on:
 permissions:
   contents: write
   actions: read
+  id-token: write      # sign the build provenance
+  attestations: write  # store the build provenance
 
 concurrency:
   group: release
@@ -81,6 +83,12 @@ jobs:
           (cd custom_components/family_lists && zip -r -X "$GITHUB_WORKSPACE/family_lists.zip" . -x '*__pycache__*' '*.pyc')
           unzip -l family_lists.zip
           unzip -l family_lists.zip | grep -q ' manifest.json$'
+
+      - name: Attest build provenance
+        if: steps.v.outputs.exists == 'false'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: family_lists.zip
 
       - name: Create release
         if: steps.v.outputs.exists == 'false'

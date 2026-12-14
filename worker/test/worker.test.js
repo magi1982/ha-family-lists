@@ -299,7 +299,28 @@ test('device mode: one-time code pairs exactly one device, then the key works (h
   assert.equal(devs[0].name, 'Handy A');
 });
 
-test('device mode: 3 tries, expiry, wrong format and rate limit', async () => {
+test('device mode: wrong codes of a stranger do not use up the code of the family', async () => {
+  await pairing('121212');
+  const stranger = { 'cf-connecting-ip': '203.0.113.50' };
+  for (const c of ['000000', '000001', '000002']) assert.equal((await tryCode(c, stranger)).status, 400);
+  assert.equal((await tryCode('121212', stranger)).status, 400, 'the stranger has no tries left');
+  assert.equal((await tryCode('121212')).status, 200, 'the family still pairs');
+  // in total at most PAIR_TRIES (20) per code, from any number of addresses
+  await pairing('343434');
+  for (let i = 0; i < 20; i += 1) assert.equal((await tryCode('000000', { 'cf-connecting-ip': `203.0.113.${100 + i}` })).status, 400);
+  assert.equal((await tryCode('343434', { 'cf-connecting-ip': '192.0.2.1' })).status, 400, 'code used up after 20 tries');
+});
+
+test('device mode: data requests are rate-limited per address before the key check', async () => {
+  const ip = { 'cf-connecting-ip': '203.0.113.77' };
+  let last;
+  for (let i = 0; i < 301; i += 1) last = await dcall(pageReq('/api/lists', { headers: { 'x-fl-device': 'x'.repeat(43), ...ip } }));
+  assert.equal(last.status, 429);
+  assert.equal((await dcall(pageReq('/api/check', { method: 'POST', body: { id: uuid(), done: true }, headers: ip }))).status, 429);
+  assert.equal((await dcall(pageReq('/api/lists', { headers: { 'cf-connecting-ip': '203.0.113.78' } }))).status, 401, 'other addresses are not affected');
+});
+
+test('device mode: 3 tries per address, expiry, wrong format and rate limit', async () => {
   await pairing('111111');
   for (const c of ['000000', '000001', '000002']) assert.equal((await tryCode(c)).status, 400);
   assert.equal((await tryCode('111111')).status, 400, 'right code after 3 wrong tries is refused');

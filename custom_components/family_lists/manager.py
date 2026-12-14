@@ -6,6 +6,7 @@ import json
 import logging
 import re
 import secrets
+import time
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
@@ -22,6 +23,7 @@ from homeassistant.util import dt as dt_util
 from . import categories as cats
 from . import listsettings, storeorder
 from .const import (
+    ACTION_COOLDOWN,
     AI_MAX_ITEMS,
     AI_TIMEOUT,
     CONF_AI_TASK,
@@ -59,7 +61,17 @@ class FamilyLists:
         self._ai_last: dict[str, datetime] = {}
         self._busy: set[str] = set()
         self._opt_result: dict[str, dict[str, Any]] = {}
+        self._last_action: dict[str, float] = {}
         self.sync: WebSync | None = None  # set by __init__
+
+    def allow(self, key: str, every: float = ACTION_COOLDOWN) -> bool:
+        """Cooldown for actions every user may start: true at most once in `every` seconds per key."""
+        now = time.monotonic()
+        last = self._last_action.get(key)
+        if last is not None and now - last < every:
+            return False
+        self._last_action[key] = now
+        return True
 
     # ------------------------------------------------------------------ settings
     @property

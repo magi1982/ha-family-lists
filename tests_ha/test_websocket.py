@@ -103,3 +103,62 @@ async def test_not_loaded(hass: HomeAssistant, hass_ws_client: Any, loaded: Mock
                 {"type": "family_lists/settings", "modes": {}, "order": [], "max_categories": 10}):
         reply = await _send(client, msg)
         assert not reply["success"]
+
+
+async def test_pair_needs_admin(
+    hass: HomeAssistant, loaded: MockConfigEntry, hass_ws_client: Any, hass_admin_user: Any
+) -> None:
+    hass.config_entries.async_update_entry(
+        loaded,
+        options={**loaded.options, CONF_WEB_ENABLED: True, CONF_WEB_URL: "https://lists.example.org",
+                 CONF_KEY_REQ: protocol.new_key(), CONF_KEY_RES: protocol.new_key()},
+    )
+    await hass.async_block_till_done()
+    hass_admin_user.groups = []  # a normal family member
+    client = await hass_ws_client(hass)
+    sync = loaded.runtime_data.sync
+    with patch.object(type(sync), "async_new_pairing", AsyncMock()) as new_pairing:
+        reply = await _send(client, {"type": "family_lists/pair", "name": "Phone"})
+    assert reply["error"]["code"] == "unauthorized"
+    new_pairing.assert_not_called()
+
+
+async def test_cooldown_for_optimize_and_sync_now(hass: HomeAssistant, loaded: MockConfigEntry, hass_ws_client: Any) -> None:
+    hass.config_entries.async_update_entry(
+        loaded,
+        options={**loaded.options, CONF_WEB_ENABLED: True, CONF_WEB_URL: "https://lists.example.org",
+                 CONF_KEY_REQ: protocol.new_key(), CONF_KEY_RES: protocol.new_key()},
+    )
+    await hass.async_block_till_done()
+    manager = loaded.runtime_data
+    client = await hass_ws_client(hass)
+
+    async def result(msg: dict[str, Any]) -> dict[str, Any]:
+        await client.send_json_auto_id(msg)
+        while True:  # skip subscription events
+            reply = await client.receive_json()
+            if reply.get("type") == "result":
+                return reply
+
+    with patch.object(type(manager.sync), "async_run", AsyncMock()):
+        assert (await result({"type": "family_lists/sync_now"}))["success"]
+        assert (await result({"type": "family_lists/sync_now"}))["error"]["code"] == "cooldown"
+        assert (await result({"type": "family_lists/optimize", "list_id": "todo.einkauf"}))["success"]
+        assert (await result({"type": "family_lists/optimize", "list_id": "todo.einkauf"}))["error"]["code"] == "cooldown"
+        assert (await result({"type": "family_lists/optimize", "list_id": "todo.baumarkt"}))["success"], "per list"
+        manager._last_action = {k: v - 31 for k, v in manager._last_action.items()}  # 31 seconds later
+        assert (await result({"type": "family_lists/sync_now"}))["success"]
+        assert (await result({"type": "family_lists/optimize", "list_id": "todo.einkauf"}))["success"]
+    await hass.async_block_till_done()
+
+
+def test_allow_cooldown() -> None:
+    from custom_components.family_lists.manager import FamilyLists
+
+    manager = FamilyLists.__new__(FamilyLists)
+    manager._last_action = {}
+    assert manager.allow("a", 30)
+    assert not manager.allow("a", 30)
+    assert manager.allow("b", 30)
+    manager._last_action["a"] -= 31
+    assert manager.allow("a", 30)

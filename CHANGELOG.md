@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.3 – 2026-12-14
+- **Security: only admins pair phones.** A paired phone can read every shared list for a long time, so only Home Assistant admins can make a pairing code now. Other users do not see the 📱 button.
+- **Security: cooldown for "Optimise" and "Sync now".** Every user can still use them, but at most once in 30 seconds (per list for "Optimise"). Too soon, the page says "Please wait a moment".
+- **Worker 0.5.1:** a pairing code allows 3 tries per address and 20 in total. A stranger with wrong codes can no longer use up the code of your family. Requests for data are rate-limited per address before the device key is checked. Paste the new `worker/dist/worker.js` into Cloudflare to get this.
+- CI: exact versions for bandit, eslint and the eslint plugin. Bandit now also checks low findings; the vendored QR code file is skipped.
+- Code: no `assert` in the integration code any more.
+
 ## 0.5.2 – 2026-12-06
 - **Release zip for HACS:** every release now has the file `family_lists.zip`. HACS downloads this file (`hacs.json`: `zip_release`). GitHub counts the downloads per release. Install and update stay the same.
 - Tests: `hacs.json` and the release workflow are checked for the zip.

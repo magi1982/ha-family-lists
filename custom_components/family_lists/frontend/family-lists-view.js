@@ -327,7 +327,7 @@ class FamilyListsView extends HTMLElement {
     });
   }
   _flash(msg, err) { this._msg = msg; this._msgErr = !!err; this._render(); clearTimeout(this._mt); this._mt = setTimeout(() => { this._msg = ''; this._render(); }, 3500); }
-  _fail(e) { this._flash(this.T.err + ((e && e.message) || e), true); }
+  _fail(e) { this._flash(e && e.code === 'cooldown' ? this.T.wait : this.T.err + ((e && e.message) || e), true); }
   _svc(service, data) { const l = this._cur(); return this._hass.callService('todo', service, data, { entity_id: l.id }).catch((e) => this._fail(e)); }
   _ws(type, data) { return this._hass.connection.sendMessagePromise({ type, ...data }); }
   _nav(path) { history.pushState(null, '', path); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); }
@@ -440,7 +440,7 @@ class FamilyListsView extends HTMLElement {
   }
   _pairBtn() {
     const s = this._snap && this._snap.settings;
-    if (!s || s.web_mode !== 'device' || (!this._panel && !this._cfg.show_pair)) return null;
+    if (!s || s.web_mode !== 'device' || !this._admin() || (!this._panel && !this._cfg.show_pair)) return null; // pairing: admins only
     return h('button', { class: 'hb', title: this.T.pairBtn, 'aria-label': this.T.pairBtn, onclick: () => this._openPair() }, icon('mdi:cellphone-link'));
   }
 

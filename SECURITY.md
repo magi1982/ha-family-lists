@@ -27,7 +27,7 @@ You get an answer within 7 days.
 ## Review summary (v0.4.0 – sign-in with pairing codes)
 | # | Category (CWE) | Risk | Measure |
 |---|---|---|---|
-| P1 | Brute force of the code (CWE-307) | High | 6 digits from `secrets`, valid once, 10 min, 3 tries (atomic counter in D1), then gone; 10 tries/min per address and 30/min overall. Expected success of an attacker: 3 in 1 000 000 per code that you made yourself. |
+| P1 | Brute force of the code (CWE-307) | High | 6 digits from `secrets`, valid once, 10 min, 3 tries per address and 20 in total (counters in D1), then gone; 10 tries/min per address and 30/min overall. Only admins make codes. Expected success of an attacker: at most 20 in 1 000 000 per code that you made yourself. |
 | P2 | Lock-out of the family (CWE-645) | Low | No account lock: a wrong try only uses up the current code; a new one is one tap away. |
 | P3 | Code leaks from the database (CWE-312) | Low | Only HMAC(key A, code) is stored; device keys only as SHA-256. |
 | P4 | Code in the QR link (CWE-598) | Low | Code is in the URL fragment (`#pair=`), never sent to the server, removed from the address at once; `Referrer-Policy: no-referrer`. |

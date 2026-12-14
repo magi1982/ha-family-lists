@@ -5,7 +5,9 @@ export const MAX_BODY = 1024 * 1024;
 export const MAX_LISTS = 50;
 export const MAX_ITEMS = 500;
 export const MAX_CATS = 21;
-export const PAIR_TRIES = 3;
+export const PAIR_TRIES = 20; // tries per code in total (all addresses) ...
+export const PAIR_TRIES_IP = 3; // ... and per address, so a stranger with wrong codes cannot use up the code of the family
+const PAIR_WIN = 1e9; // rate rows with a window above this hold tries per code (window = end time of the code), see tryPairing
 export const PAIR_TTL = 900; // a code from Home Assistant is valid 10 min; 15 min is the hard upper limit
 export const IDLE_CHOICES = [0, 7, 30, 90, 180, 365];
 export const MAX_DEVICES = 20;
@@ -153,10 +155,18 @@ export class D1Store {
       .bind(p.h, p.exp, p.name).run();
   }
 
-  /** Counts one attempt (max. PAIR_TRIES, only while valid) and returns the pairing, or null. Atomic. */
-  async tryPairing(now) {
-    const row = await this.db.prepare('UPDATE pairing SET tries = tries + 1 WHERE k = 1 AND tries < ?1 AND exp > ?2 RETURNING h, name')
-      .bind(PAIR_TRIES, now).first();
+  /** Counts one attempt of one address (`who`, a hash) and returns the pairing, or null (no valid code, or too many tries:
+   * PAIR_TRIES_IP for this address, PAIR_TRIES in total). The tries per address live in the rate table with the end time of
+   * the code as window: minute windows are much smaller, so hit() never removes them. */
+  async tryPairing(now, who) {
+    const p = await this.db.prepare('SELECT h, exp FROM pairing WHERE k = 1 AND tries < ?1 AND exp > ?2').bind(PAIR_TRIES, now).first();
+    if (!p) return null;
+    await this.db.prepare('DELETE FROM rate WHERE win > ?1 AND win <= ?2').bind(PAIR_WIN, now).run();
+    const mine = await this.db.prepare('INSERT INTO rate (k, win, n) VALUES (?1, ?2, 1) ON CONFLICT(k, win) DO UPDATE SET n = n + 1 RETURNING n')
+      .bind(`t${who}${p.h.slice(0, 16)}`, p.exp).first();
+    if (mine && mine.n > PAIR_TRIES_IP) return null;
+    const row = await this.db.prepare('UPDATE pairing SET tries = tries + 1 WHERE k = 1 AND h = ?1 AND tries < ?2 AND exp > ?3 RETURNING h, name')
+      .bind(p.h, PAIR_TRIES, now).first();
     return row || null;
   }
 
@@ -192,7 +202,7 @@ export class D1Store {
 
 /** Same interface in memory (tests). */
 export class MemoryStore {
-  constructor() { this.state = null; this.changes = new Map(); this.nonces = new Map(); this.rate = new Map(); this.pairing = null; this.devices = new Map(); this.conf = new Map(); }
+  constructor() { this.state = null; this.changes = new Map(); this.nonces = new Map(); this.rate = new Map(); this.pairing = null; this.tries = new Map(); this.devices = new Map(); this.conf = new Map(); }
 
   async getState() { return this.state ? JSON.parse(JSON.stringify(this.state)) : null; }
 
@@ -218,9 +228,11 @@ export class MemoryStore {
 
   async setPairing(p) { this.pairing = p ? { ...p, tries: 0 } : null; }
 
-  async tryPairing(now) {
+  async tryPairing(now, who) {
     const p = this.pairing;
     if (!p || p.tries >= PAIR_TRIES || p.exp <= now) return null;
+    const k = `${who}|${p.h}`; const mine = (this.tries.get(k) || 0) + 1; this.tries.set(k, mine);
+    if (mine > PAIR_TRIES_IP) return null;
     p.tries += 1; return { h: p.h, name: p.name };
   }
 

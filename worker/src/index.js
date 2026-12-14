@@ -7,7 +7,7 @@
 //    POST /api/check        tick / untick one item
 //
 // Sign-in: "device" mode (default) – a phone is paired once with a 6-digit code made in Home Assistant (single use,
-// 10 min, 3 tries) and then carries a random 256-bit device key. "access" mode – Cloudflare Access in front (set ACCESS_AUD).
+// 10 min, 3 tries per address, 20 in total) and then carries a random 256-bit device key. "access" mode – Cloudflare Access in front (set ACCESS_AUD).
 //
 // The Worker never contacts Home Assistant. It only stores what Home Assistant sends and the ticks from the page.
 
@@ -23,6 +23,7 @@ const PNGS = { '/apple-touch-icon.png': png(APPLE_TOUCH_PNG), '/apple-touch-icon
 const RATE_PER_MINUTE = 120;
 const PAIR_RATE_IP = 10; // code attempts per minute and address – the 3 tries per code are the real limit
 const PAIR_RATE_ALL = 30;
+const API_RATE_IP = 300; // page requests per minute and address, counted before the device key is checked
 const COOKIE = '__Host-fl';
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DEFAULT_IDLE = 90;
@@ -102,6 +103,11 @@ async function deviceOf(request, store, now) {
   return { kind: 'user', id: dev.id, token, seen: dev.seen, idle };
 }
 
+/** Short hash of the client address (never stored in clear). */
+async function ipKey(request) {
+  return (await sha256Hex(utf8.encode(request.headers.get('cf-connecting-ip') || 'unknown'))).slice(0, 16);
+}
+
 async function identify(request, cfg, fetcher) {
   const claims = await verifyAccessJwt(request.headers.get('cf-access-jwt-assertion'), { team: cfg.team, aud: cfg.aud, fetcher });
   if (claims.common_name) return claims.common_name === cfg.serviceId && cfg.serviceId ? { kind: 'service' } : null;
@@ -173,12 +179,12 @@ function asset(request, url) {
 async function handlePair(request, url, cfg, store) {
   if (!sameOrigin(request, url)) return fail(403, 'origin');
   const now = Math.floor(Date.now() / 1000);
-  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
-  if ((await store.hit(`p${(await sha256Hex(utf8.encode(ip))).slice(0, 16)}`, now)) > PAIR_RATE_IP
+  const who = await ipKey(request);
+  if ((await store.hit(`p${who}`, now)) > PAIR_RATE_IP
     || (await store.hit('pair', now)) > PAIR_RATE_ALL) return fail(429, 'rate');
   let code;
   try { code = validatePair(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await readBody(request, 256)))); } catch (e) { return fail(400, 'schema'); }
-  const pairing = await store.tryPairing(now); // counts the attempt; null when there is no valid code (expired, used, 3 tries)
+  const pairing = await store.tryPairing(now, who); // counts the attempt; null when there is no valid code (expired, used, too many tries)
   const h = await pairHash(cfg, code);
   if (!pairing || !sameHex(h, pairing.h) || !(await store.takePairing(h))) return fail(400, 'code');
   if ((await store.listDevices()).length >= MAX_DEVICES) return fail(409, 'too_many_devices');
@@ -227,7 +233,9 @@ export async function handle(request, env, { store = new D1Store(env.DB), fetche
       if (page) return page;
       if (request.method === 'POST' && url.pathname === '/api/pair') return await handlePair(request, url, cfg, store);
       if (!url.pathname.startsWith('/api/')) return fail(404, 'not_found');
-      const dev = await deviceOf(request, store, Math.floor(Date.now() / 1000));
+      const now = Math.floor(Date.now() / 1000);
+      if ((await store.hit(`a${await ipKey(request)}`, now)) > API_RATE_IP) return fail(429, 'rate'); // also before the key check
+      const dev = await deviceOf(request, store, now);
       // without a paired device: no data – only whether to show the decoy page (setting in Home Assistant)
       if (!dev) return json({ error: 'pair', decoy: (await store.getConf('decoy')) !== '0' }, 401);
       return await handleUser(request, url, dev, store);

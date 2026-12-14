@@ -12,7 +12,8 @@ CONF_AI_TASK = "ai_task"
 CONF_WEB_ENABLED = "web_enabled"
 CONF_WEB_URL = "web_url"
 CONF_CF_CLIENT_ID = "cf_client_id"
-CONF_CF_CLIENT_SECRET = "cf_client_secret"
+# option name, not a secret (bandit B105)
+CONF_CF_CLIENT_SECRET = "cf_client_secret"  # nosec B105
 CONF_KEY_REQ = "key_request"
 CONF_KEY_RES = "key_response"
 CONF_INTERVAL = "interval"
@@ -32,6 +33,7 @@ LIST_READ_TIMEOUT = 15
 AI_TIMEOUT = 60
 AI_MAX_ITEMS = 60
 HTTP_TIMEOUT = 10
+ACTION_COOLDOWN = 30  # seconds: "optimise" (per list) and "sync now" run at most once in this time
 FULL_UPLOAD_EVERY = 600  # seconds: upload even without changes, so the page shows "synced recently"
 
 SECRET_OPTIONS = (CONF_CF_CLIENT_SECRET, CONF_KEY_REQ, CONF_KEY_RES)

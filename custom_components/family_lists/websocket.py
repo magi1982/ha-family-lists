@@ -15,6 +15,7 @@ from .protocol import COLORS, MAX_DEVICE_NAME, is_id
 from .sync import SyncError, WebSync
 
 ENTITY = vol.All(str, vol.Length(min=6, max=255), vol.Match(r"^todo\.[a-z0-9_]+$"))
+ERR_COOLDOWN = "cooldown"  # optimise / sync now again too soon (see ACTION_COOLDOWN)
 CAT_ID = vol.All(str, vol.Length(min=1, max=24), vol.Match(r"^[a-z0-9_]+$"))
 
 
@@ -56,8 +57,11 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 async def ws_optimize(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     manager = _manager(hass)
     try:
-        if manager is None:
+        if manager is None or msg["list_id"] not in manager.entities():
             raise KeyError
+        if not manager.allow(f"optimize:{msg['list_id']}"):
+            connection.send_error(msg["id"], ERR_COOLDOWN, "please wait")
+            return
         connection.send_result(msg["id"], {"started": await manager.async_optimize(msg["list_id"])})
     except KeyError:
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "unknown list")
@@ -103,6 +107,9 @@ async def ws_sync_now(hass: HomeAssistant, connection: websocket_api.ActiveConne
     manager = _manager(hass)
     if manager is None or manager.sync is None or manager.sync.cfg is None:
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "web sync off")
+        return
+    if not manager.allow("sync_now"):
+        connection.send_error(msg["id"], ERR_COOLDOWN, "please wait")
         return
     await manager.sync.async_run()
     connection.send_result(msg["id"], manager.sync.status())
@@ -184,9 +191,13 @@ def _web(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: d
 
 @websocket_api.websocket_command({vol.Required("type"): "family_lists/pair",
                                   vol.Required("name"): vol.All(str, vol.Strip, vol.Length(min=1, max=MAX_DEVICE_NAME))})
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_pair(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """New one-time code for pairing a phone (every Home Assistant user may do this). Only its HMAC leaves the house."""
+    """New one-time code for pairing a phone. Admins only: a paired device can read every shared list for a long time.
+
+    Only the HMAC of the code leaves the house.
+    """
     sync = _web(hass, connection, msg)
     if sync is None:
         return

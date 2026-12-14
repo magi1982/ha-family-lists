@@ -42,7 +42,8 @@ class WebSyncSensor(SensorEntity):
     @property
     def _sync(self) -> WebSync:
         sync = self._entry.runtime_data.sync
-        assert sync is not None  # set before the platforms are loaded
+        if sync is None:  # set before the platforms are loaded
+            raise RuntimeError("web sync not set up")
         return sync
 
     async def async_added_to_hass(self) -> None:

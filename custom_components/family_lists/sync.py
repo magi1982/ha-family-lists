@@ -251,7 +251,8 @@ class WebSync:
 
     async def _request(self, method: str, path: str, body: bytes) -> bytes:
         cfg = self.cfg
-        assert cfg is not None
+        if cfg is None:
+            raise SyncError("off")
         headers = protocol.sign_request(cfg["key_req"], method, path, body)
         nonce = headers["X-FL-Nonce"]
         headers["Accept"] = "application/json"

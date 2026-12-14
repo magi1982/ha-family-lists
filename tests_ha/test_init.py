@@ -121,6 +121,24 @@ async def test_sensor_and_diagnostics(hass: HomeAssistant, loaded: MockConfigEnt
     assert diag["lists"] == 2
 
 
+async def test_diagnostics_hide_user_ids(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
+    hass.config_entries.async_update_entry(loaded, options={**loaded.options, "pair_users": ["user-id-a", "user-id-b"]})
+    await hass.async_block_till_done()
+    diag = await async_get_config_entry_diagnostics(hass, loaded)
+    assert diag["options"]["pair_users"] == "**REDACTED**"
+    assert diag["pair_users"] == 2
+    assert "user-id-a" not in str(diag)
+
+
+async def test_remove_deletes_stored_data(hass: HomeAssistant, loaded: MockConfigEntry, hass_storage: dict[str, Any]) -> None:
+    key = f"family_lists.{loaded.entry_id}"
+    await loaded.runtime_data.async_save()
+    assert key in hass_storage
+    assert await hass.config_entries.async_remove(loaded.entry_id)
+    await hass.async_block_till_done()
+    assert key not in hass_storage
+
+
 async def test_unreadable_lists(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
     manager = loaded.runtime_data
     hass.states.async_set("todo.baumarkt", "unavailable")

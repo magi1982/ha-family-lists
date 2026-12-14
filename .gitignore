@@ -8,3 +8,19 @@ worker/.wrangler/
 worker/.dev.vars
 .env
 *.log
+
+# --- Zusatz aus claude-agents: private und lokale Dateien ---
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/agenten-lauf.json
+.env.*
+!.env.example
+secrets.yaml
+*.pem
+*.key
+.venv/
+coverage/
+htmlcov/
+.obsidian/workspace*.json
+.obsidian/cache
+.trash/

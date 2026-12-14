@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.2 – 2026-12-14
+- **Privacy: diagnostics without user ids.** The option *Pairing allowed for* stores Home Assistant user ids. The diagnostics file now shows only how many users are allowed, not their ids.
+- **Clean removal:** when you delete the integration, it also deletes its stored data (`.storage/family_lists.<entry_id>`: lists, categories, paired devices).
+- **No access to Family Planer internals:** the design "Like Family Planer" now comes from the public websocket command `family_planer/design` (Family Planer 0.26.1 or later). Lists no longer reads the `runtime_data` of the Family Planer. With an older Family Planer, "Standard" is used.
+- Tests for these changes.
+
 ## 0.6.1 – 2026-12-14
 - **New option "Pairing allowed for"** (*Configure → Pairing allowed for*): choose Home Assistant users that may pair phones besides admins, e.g. the family tablet. Default: empty, so only admins pair phones as before. Only active people are listed; they are stored by user id (at most 20).
 - The server checks the right for every pairing code. The panel and the card show the 📱 button only to admins and allowed users (new snapshot field `can_pair`). Removing devices stays admin-only.

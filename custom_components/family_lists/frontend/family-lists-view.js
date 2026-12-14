@@ -257,7 +257,15 @@ class FamilyListsView extends HTMLElement {
     const darkChanged = this._hass && dark !== this._haDark;
     this._hass = h; this._haDark = dark;
     if (this._menu) this._menu.hass = h;
-    if (first) this._connect(); else if (darkChanged) this._render();
+    if (first) { this._connect(); this._askPlaner(h); } else if (darkChanged) this._render();
+  }
+  /** Design of the Family Planer over its public websocket command (no access to its internals). */
+  _askPlaner(h) {
+    if (!h || !h.callWS) return;
+    h.callWS({ type: 'family_planer/design' }).then((r) => {
+      const t = r && ST.THEME_KEYS.includes(r.theme) ? r.theme : 'ha';
+      this._planer = [t, 'standard']; this._render();
+    }).catch(() => { this._planer = null; });
   }
   set narrow(n) { this._narrow = n; if (this._menu) this._menu.narrow = n; }
   connectedCallback() {
@@ -294,7 +302,7 @@ class FamilyListsView extends HTMLElement {
   _theme() {
     const s = (this._snap && this._snap.settings) || {};
     const card = this._panel ? {} : { theme: this._cfg.theme || '', style: this._cfg.style || '' };
-    return ST.resolveTheme({ card, user: (this._snap && this._snap.user_prefs) || {}, setting: s, planer: s.planer || null });
+    return ST.resolveTheme({ card, user: (this._snap && this._snap.user_prefs) || {}, setting: s, planer: this._planer || null });
   }
   _dark(theme) { return theme === 'ha' ? !!this._haDark : ST.DARK_THEMES.includes(theme); }
   _applyTheme() {
@@ -724,7 +732,7 @@ class FamilyListsView extends HTMLElement {
     const curTheme = s.theme || 'ha'; const curStyle = s.style || 'standard';
     const tname = (k) => ST.THEME_NAMES[k][this.lang];
     const themeGrid = h('div', { class: 'tgrid', role: 'group', 'aria-label': T.themeDefT }, themes.map((k) => {
-      const preview = k === 'planer' ? (s.planer ? s.planer[0] : 'ha') : k;
+      const preview = k === 'planer' ? (this._planer ? this._planer[0] : 'ha') : k;
       return h('button', { class: 'tg', 'aria-pressed': String(curTheme === k), onclick: () => this._saveSettings({ ...s, theme: k }) }, this._mini(preview, curStyle), tname(k));
     }));
     return [
@@ -733,7 +741,7 @@ class FamilyListsView extends HTMLElement {
         h('p', { class: 'hint' }, T.mHint), s.web_ready ? null : h('p', { class: 'note' }, T.webNotReady)),
       h('div', { class: 'card' }, head('mdi:palette', T.sLookT, T.sLookD),
         h('div', { class: 'sect' }, T.themeDefT), h('p', { class: 'hint', style: { margin: '0 2px' } }, T.themeDefD), themeGrid,
-        curTheme === 'planer' && !s.planer ? h('p', { class: 'note' }, T.planerMissing) : null,
+        curTheme === 'planer' && !this._planer ? h('p', { class: 'note' }, T.planerMissing) : null,
         h('div', { class: 'lgroup' },
           lrow('mdi:blur', T.style, null, this._seg(T.style, ST.STYLES.map((x) => [x, ST.STYLE_NAMES[x][this.lang]]), curStyle, (v) => this._saveSettings({ ...s, style: v }))),
           lrow('mdi:palette-swatch-variant', T.ccT, T.ccD, this._seg(T.ccT, ST.CC_CHOICES.map((x) => [x, T.cc[x]]), s.category_colors || 'icon', (v) => this._saveSettings({ ...s, category_colors: v }))),

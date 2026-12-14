@@ -1,4 +1,4 @@
-"""Setup, options (lists, web page, keys) and renewing the Cloudflare Access token."""
+"""Setup, options (lists, web page, pairing, keys) and renewing the Cloudflare Access token."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from custom_components.family_lists.const import (
     CONF_INTERVAL,
     CONF_KEY_REQ,
     CONF_KEY_RES,
+    CONF_PAIR_USERS,
     CONF_WEB_ENABLED,
     CONF_WEB_URL,
     DOMAIN,
@@ -102,6 +103,40 @@ async def test_web_page_errors(hass: HomeAssistant, entry: MockConfigEntry) -> N
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options[CONF_CF_CLIENT_ID] == ""
+
+
+async def test_pairing_allowed_for(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    tablet = await hass.auth.async_create_user("Tablet")
+    kid = await hass.auth.async_create_user("Kid")
+    gone = await hass.auth.async_create_user("Old tablet")
+    await hass.auth.async_update_user(gone, is_active=False)
+    system = await hass.auth.async_create_system_user("Helper")
+    result = await _menu(hass, entry, "pairing")
+    assert result["step_id"] == "pairing"
+    offered = {o["value"] for o in result["data_schema"].schema[CONF_PAIR_USERS].config["options"]}
+    assert {tablet.id, kid.id} <= offered
+    assert gone.id not in offered and system.id not in offered  # only active people
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_PAIR_USERS: [tablet.id]})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_PAIR_USERS] == [tablet.id]
+    # the form shows the stored choice; empty = admins only
+    result = await _menu(hass, entry, "pairing")
+    key = next(k for k in result["data_schema"].schema if k == CONF_PAIR_USERS)
+    assert key.description == {"suggested_value": [tablet.id]}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert entry.options[CONF_PAIR_USERS] == []
+
+
+async def test_pairing_allowed_for_is_checked_on_the_server(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    users = [await hass.auth.async_create_user(f"Tablet {i}") for i in range(21)]
+    result = await _menu(hass, entry, "pairing")
+    flow = hass.config_entries.options._progress[result["flow_id"]]
+    for bad in (["not-a-user"], [123], ["x" * 65], "abc", [users[0].id, ""]):
+        result = await flow.async_step_pairing({CONF_PAIR_USERS: bad})
+        assert result["errors"] == {CONF_PAIR_USERS: "unknown_user"}, bad
+    result = await flow.async_step_pairing({CONF_PAIR_USERS: [u.id for u in users]})
+    assert result["errors"] == {CONF_PAIR_USERS: "too_many"}
+    assert CONF_PAIR_USERS not in entry.options
 
 
 async def test_new_keys(hass: HomeAssistant, entry: MockConfigEntry) -> None:

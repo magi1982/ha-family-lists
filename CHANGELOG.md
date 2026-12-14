@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 – 2026-12-14
+- **New option "Pairing allowed for"** (*Configure → Pairing allowed for*): choose Home Assistant users that may pair phones besides admins, e.g. the family tablet. Default: empty, so only admins pair phones as before. Only active people are listed; they are stored by user id (at most 20).
+- The server checks the right for every pairing code. The panel and the card show the 📱 button only to admins and allowed users (new snapshot field `can_pair`). Removing devices stays admin-only.
+
 ## 0.6.0 – 2026-12-14
 - **Panel in the shared design of all apps:** the same app header instead of the blue bar – name, sync state, ⋮ menu and ⚙ settings, with a 3 px accent line (violet, magenta, orange, teal).
 - **⋮ menu:** *Categories*, *Optimise*, *Pair phone* and *Design* moved from the list card and the header into the menu.

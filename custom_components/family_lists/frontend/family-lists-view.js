@@ -279,6 +279,8 @@ class FamilyListsView extends HTMLElement {
   _cur() { return pickList(this._lists(), this._sel, this._panel ? '' : this._cfg.start_list); }
   _set() { return this._pendingSet || (this._snap && this._snap.settings) || { lists: [], max_categories: 10 }; }
   _admin() { return !!(this._snap && this._snap.admin); }
+  /** Pairing: admins and the users an admin chose in the options ("Pairing allowed for"); the server decides. */
+  _canPair() { return !!(this._snap && this._snap.can_pair); }
   _display() {
     const s = (this._snap && this._snap.settings) || {};
     const card = this._panel ? {} : this._cfg;
@@ -472,7 +474,7 @@ class FamilyListsView extends HTMLElement {
   }
   _pairBtn() {
     const s = this._snap && this._snap.settings;
-    if (!s || s.web_mode !== 'device' || !this._admin() || (!this._panel && !this._cfg.show_pair)) return null; // pairing: admins only
+    if (!s || s.web_mode !== 'device' || !this._canPair() || (!this._panel && !this._cfg.show_pair)) return null; // admins + users chosen in the options
     return h('button', { class: 'hb', title: this.T.pairBtn, 'aria-label': this.T.pairBtn, onclick: () => this._openPair() }, icon('mdi:cellphone-link'));
   }
 

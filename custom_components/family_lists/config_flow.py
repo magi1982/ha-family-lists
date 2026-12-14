@@ -3,6 +3,7 @@
 Options (menu):
   lists -> AI task (which lists are shown where is chosen in the panel: Lists -> Settings)
   web   -> secure web page on Cloudflare: on/off, address, Access service token, interval
+  pairing -> Home Assistant users that may pair phones besides admins (e.g. the family tablet)
   keys  -> create new signing keys (shown once)
 """
 from __future__ import annotations
@@ -30,12 +31,15 @@ from .const import (
     CONF_KEY_REQ,
     CONF_KEY_RES,
     CONF_MAX_CATEGORIES,
+    CONF_PAIR_USERS,
     CONF_WEB_ENABLED,
     CONF_WEB_URL,
     DEFAULT_INTERVAL,
     DEFAULT_MAX_CATEGORIES,
     DOMAIN,
     MAX_INTERVAL,
+    MAX_PAIR_USERS,
+    MAX_USER_ID,
     MIN_INTERVAL,
     NAME,
 )
@@ -100,7 +104,7 @@ class FamilyListsOptionsFlow(OptionsFlow):
         return dict(self.config_entry.options)
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="init", menu_options=["lists", "web", "keys"])
+        return self.async_show_menu(step_id="init", menu_options=["lists", "web", "pairing", "keys"])
 
     async def async_step_lists(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Only the AI task. Which lists are shown where is chosen in the panel (Lists → Settings)."""
@@ -160,6 +164,35 @@ class FamilyListsOptionsFlow(OptionsFlow):
             vol.Required(CONF_INTERVAL, default=int(cur.get(CONF_INTERVAL, DEFAULT_INTERVAL))): INTERVAL_SELECTOR,
         })
         return self.async_show_form(step_id="web", data_schema=schema, errors=errors)
+
+    async def _pair_candidates(self) -> dict[str, str]:
+        """Active people only: no system users (e.g. Supervisor), no deactivated users. Id -> name."""
+        users = await self.hass.auth.async_get_users()
+        return {u.id: u.name or u.id for u in users if u.is_active and not u.system_generated}
+
+    async def async_step_pairing(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Who may create pairing codes besides admins. Stored as user ids; empty = admins only."""
+        opts = self._opts()
+        candidates = await self._pair_candidates()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            chosen = user_input.get(CONF_PAIR_USERS) or []
+            if not isinstance(chosen, list) or not all(
+                    isinstance(u, str) and 0 < len(u) <= MAX_USER_ID and u in candidates for u in chosen):
+                errors[CONF_PAIR_USERS] = "unknown_user"
+            elif len(set(chosen)) > MAX_PAIR_USERS:
+                errors[CONF_PAIR_USERS] = "too_many"
+            else:
+                opts[CONF_PAIR_USERS] = sorted(set(chosen))
+                return self.async_create_entry(data=opts)
+        stored = [u for u in opts.get(CONF_PAIR_USERS, []) if u in candidates]
+        users = selector.SelectSelector(selector.SelectSelectorConfig(
+            options=[selector.SelectOptionDict(value=uid, label=name)
+                     for uid, name in sorted(candidates.items(), key=lambda x: x[1].casefold())],
+            multiple=True, mode=selector.SelectSelectorMode.LIST))
+        # suggested_value (not default), so removing every user really means "admins only"
+        schema = vol.Schema({vol.Optional(CONF_PAIR_USERS, description={"suggested_value": stored}): users})
+        return self.async_show_form(step_id="pairing", data_schema=schema, errors=errors)
 
     async def async_step_keys(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:

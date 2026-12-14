@@ -11,6 +11,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 
+from homeassistant.auth.models import User
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_STATE_CHANGED
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
@@ -29,9 +30,11 @@ from .const import (
     CONF_AI_TASK,
     CONF_EXCLUDED,
     CONF_MAX_CATEGORIES,
+    CONF_PAIR_USERS,
     DEFAULT_MAX_CATEGORIES,
     DOMAIN,
     LIST_READ_TIMEOUT,
+    MAX_PAIR_USERS,
     STORAGE_VERSION,
 )
 from .protocol import COLORS, IdMap, clean_text, list_label
@@ -81,6 +84,16 @@ class FamilyLists:
     @property
     def excluded(self) -> set[str]:
         return {e for e in self.entry.options.get(CONF_EXCLUDED, []) if isinstance(e, str)}
+
+    @property
+    def pair_users(self) -> set[str]:
+        """Users that may pair phones besides admins (option "Pairing allowed for")."""
+        raw = self.entry.options.get(CONF_PAIR_USERS, [])
+        return {u for u in raw[:MAX_PAIR_USERS] if isinstance(u, str) and u} if isinstance(raw, list) else set()
+
+    def can_pair(self, user: User | None) -> bool:
+        """Admins always; other users only when an admin chose them in the options."""
+        return bool(user and (user.is_admin or user.id in self.pair_users))
 
     @property
     def settings(self) -> dict[str, Any]:

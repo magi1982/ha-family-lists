@@ -17,11 +17,14 @@ CONF_CF_CLIENT_SECRET = "cf_client_secret"  # nosec B105
 CONF_KEY_REQ = "key_request"
 CONF_KEY_RES = "key_response"
 CONF_INTERVAL = "interval"
+CONF_PAIR_USERS = "pair_users"  # user ids that may pair phones besides admins
 
 DEFAULT_MAX_CATEGORIES = 10
 DEFAULT_INTERVAL = 60
 MIN_INTERVAL = 30
 MAX_INTERVAL = 900
+MAX_PAIR_USERS = 20
+MAX_USER_ID = 64
 
 # panel
 PANEL_URL = "family-lists"

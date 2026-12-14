@@ -102,7 +102,7 @@ In der Seitenleiste erscheint **Family Listen**.
 - **Optimieren** (⋮-Menü): sortiert alles neu und fragt (wenn eine KI-Aufgabe gewählt ist) die KI nach unbekannten Einträgen. Läuft im Hintergrund.
 - **Design** (⋮-Menü): *Standard* (folgt Home Assistant), *Hell*, *Dunkel*, *Regenbogen*, *Weltall*, jeweils als
   *Standard*, *Transparent* oder *Glas* – dieselben Designs wie im Family Planer. Die Wahl gilt **pro Home-Assistant-Benutzer**.
-- **Handy koppeln** (📱 oben rechts, nur Admins): QR-Code für die Webseite, siehe [Webseite](#webseite). Nur Admins koppeln Handys, denn ein gekoppeltes Handy kann alle freigegebenen Listen lesen.
+- **Handy koppeln** (📱 oben rechts, Admins und freigegebene Benutzer): QR-Code für die Webseite, siehe [Webseite](#webseite). Nur Admins und die Benutzer in *Koppeln erlaubt für* koppeln Handys, denn ein gekoppeltes Handy kann alle freigegebenen Listen lesen.
 - Oben rechts: Zustand der Webseite (*synchron* / *Fehler*); antippen synchronisiert sofort. ⚙ öffnet die Einstellungen (nur Admins).
 
 ## Dashboard-Karte
@@ -166,6 +166,7 @@ Die Karte zeigt nie die Einstellungsseite; die Listen wählst du im Panel (⚙).
 | **Adresse der Seite** | Nur `https://` mit Domainnamen (keine IP, kein Port, Pfad oder Login). |
 | **Access-Service-Token** (optional) | Nur wenn du statt Kopplungs-Codes Cloudflare Access davor schaltest. |
 | **Sync-Intervall** | 30–900 s fürs Abholen der Häkchen. Änderungen in Home Assistant gehen innert Sekunden raus. |
+| **Koppeln erlaubt für** | Home-Assistant-Benutzer, die zusätzlich zu Admins Handys koppeln dürfen, z. B. der Benutzer des Familien-Tablets. Standard: leer (nur Admins). Nur aktive Personen stehen in der Liste. Wer koppeln darf, kann jedem Handy dauerhaft Zugriff auf alle Listen geben. Gib nur das Familien-Tablet frei. Geräte entfernen bleibt nur für Admins. |
 | **Neue Signatur-Schlüssel erzeugen** | Erzeugt zwei neue Schlüssel (einmal angezeigt). Die alten gelten sofort nicht mehr. |
 
 Ein Diagnose-Sensor **Web-Sync** zeigt `Aus`, `Wartet`, `OK` oder `Fehler` (mit dem letzten Fehlercode, nie Inhalte).
@@ -203,7 +204,7 @@ Access-Felder leer lassen, senden. Home Assistant zeigt **einmal** zwei Schlüss
 Danach einmal *Deployments → ⋯ → Retry deployment*, damit die Secrets aktiv sind. Innert einer Minute zeigt der Sensor `OK`.
 
 ### 4. Handy koppeln
-Im Panel **📱 Handy koppeln** antippen. QR-Code mit der Handy-Kamera scannen – fertig; oder die Seite öffnen und den
+Im Panel **📱 Handy koppeln** antippen (Admins; andere Benutzer nur, wenn sie unter *Konfigurieren → Koppeln erlaubt für* stehen, z. B. das Familien-Tablet). QR-Code mit der Handy-Kamera scannen – fertig; oder die Seite öffnen und den
 6-stelligen Code eintippen. Der Code gilt **einmal**, **10 Minuten** und für **3 Versuche** pro Adresse (20 insgesamt).
 - **iPhone:** Eine App auf dem Home-Bildschirm hat eigene Daten. Nach dem Scan zeigt Safari *Teilen → Zum Home-Bildschirm*;
   die neue App öffnen und den angezeigten Code eintippen (oder *Nur hier im Browser verwenden*).
@@ -225,7 +226,7 @@ Home Assistant eintragen. Mit `ACCESS_AUD` nutzt die Seite Access, das Koppeln i
 
 ## So ist der Web-Sync gesichert
 - **Das Haus bleibt zu.** Home Assistant macht nur ausgehende HTTPS-Anfragen. Kein offener Port, kein Webhook, kein VPN; die Seite kennt weder die Adresse deines Hauses noch einen Schlüssel dafür.
-- **Koppeln statt Passwörter.** Der Code entsteht in Home Assistant aus dem Zufallsgenerator des Systems; nur sein HMAC verlässt das Haus. Nur Admins in Home Assistant können einen Code erstellen. Er gilt einmal, 10 Minuten, 3 Versuche pro Adresse und 20 insgesamt (danach ist er weg – ein Fremder kann deinen Code nicht verbrauchen). Versuche und Datenabrufe sind zusätzlich pro Adresse begrenzt. Ein gekoppeltes Gerät bekommt einen zufälligen 256-Bit-Schlüssel (gespeichert nur als Hash), als `__Host-`-Cookie (Secure, HttpOnly, SameSite=Strict) oder Header. Entfernen in Home Assistant wirkt sofort; ungenutzte Geräte verfallen.
+- **Koppeln statt Passwörter.** Der Code entsteht in Home Assistant aus dem Zufallsgenerator des Systems; nur sein HMAC verlässt das Haus. Nur Admins in Home Assistant und die Benutzer in *Koppeln erlaubt für* (Standard: niemand) können einen Code erstellen; Geräte entfernen nur Admins. Er gilt einmal, 10 Minuten, 3 Versuche pro Adresse und 20 insgesamt (danach ist er weg – ein Fremder kann deinen Code nicht verbrauchen). Versuche und Datenabrufe sind zusätzlich pro Adresse begrenzt. Ein gekoppeltes Gerät bekommt einen zufälligen 256-Bit-Schlüssel (gespeichert nur als Hash), als `__Host-`-Cookie (Secure, HttpOnly, SameSite=Strict) oder Header. Entfernen in Home Assistant wirkt sofort; ungenutzte Geräte verfallen.
 - **Getrennte Wege.** Geräte-Schlüssel öffnen nie die Sync-Endpunkte, Sync-Signaturen nie die Listen der Seite.
 - **Signiert in beide Richtungen.** Anfragen sind mit Schlüssel A signiert, Antworten mit Schlüssel B (HMAC-SHA256, ±60 s). Jede Antwort ist an die Nonce ihrer Anfrage gebunden; Nonces werden gespeichert, nichts lässt sich wiederholen. Home Assistant verwirft jede unsignierte oder falsch signierte Antwort und folgt nie Weiterleitungen.
 - **Fast nichts kommt rein.** Vom Web nimmt Home Assistant genau `{"v":1,"done":[IDs],"undone":[IDs]}` (max. 64 KB) und eine streng geprüfte Liste gekoppelter Geräte (ID, Name, Daten) an. Die IDs sind zufällige UUIDs, die Home Assistant selbst erzeugt hat; unbekannte IDs, IDs ausgelassener Listen, Text und Zusatzfelder werden ignoriert. Die einzige mögliche Wirkung ist *Eintrag erledigt / nicht erledigt* – umkehrbar, nichts wird gelöscht.

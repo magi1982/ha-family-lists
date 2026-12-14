@@ -2,6 +2,15 @@
 
 Neue Ideen zuerst hier sammeln; gebaut wird erst nach „mach es“.
 
+## Gemeinsames Design (Entscheid 14.12.2026)
+**Status:** Panel gebaut in 0.6.0 (gleicher App-Kopf, ⋮-Menü, pro Zeile nur Abhaken, Text antippen = ändern). Offen: Akzent-Wahl Normal/Neon/Aurora, „Bewegung“, Designs Regenbogen/Weltall/Glas → neue Akzente (wie Family Planer 0.26), Karte auf gleiche Zeilen-Regel? Details: magi1982/claude-agents → `wissen/UX/design-entscheide-2026-12.md`.
+- Gemeinsamer App-Kopf (Logo, Name, 1 Statuszeile, max. 2 Icon-Knöpfe) mit 3-px-Akzent-Linie darunter.
+- Akzente: Normal (HA-Blau) · Neon (Standard: Violett, Magenta, Orange, Türkis) · Aurora. Akzent nur für Linie, Daten und Feiern, nie für Knöpfe, Text oder Flächen.
+- Basis = HA-Variablen (`--ds-*`), ohne HA-Theme Dark als Standard.
+- Animation: Rückmeldung 150 ms, Übergang 250 ms, Feier max. 1,5 s. Einstellung „Bewegung: Voll · Ruhig · Aus“.
+- Tabs oben ab 871 px, unten bis 870 px, keine eigene Seitenleiste.
+- Dichte „Normal“. Gleicher App-Kopf statt blauer Leiste. Listen bleiben Tabs. Kategorien und Optimieren ins ⋮-Menü. Pro Zeile nur Abhaken, Ändern durch Tippen auf den Text.
+
 ## #1 Grundstein 0.1.0 (04.12.; „mach es“ 04.12.)
 - Modul „Smarte Listen“ aus dem Family Planer übernommen (Kategorien-Logik 1:1, Tests übernommen).
 - Alle To-do-Listen, auslassbar; Panel in der Seitenleiste.

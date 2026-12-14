@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 – 2026-12-14
+- **Panel in the shared design of all apps:** the same app header instead of the blue bar – name, sync state, ⋮ menu and ⚙ settings, with a 3 px accent line (violet, magenta, orange, teal).
+- **⋮ menu:** *Categories*, *Optimise*, *Pair phone* and *Design* moved from the list card and the header into the menu.
+- **One control per row:** tap the circle to tick an item off. Tap the text to edit it; the edit dialog has *Other category* to move it. The pencil and move buttons in the panel rows are gone.
+- The dashboard card keeps its options (`show_tools`, `item_button`) and looks the same as before.
+
 ## 0.5.3 – 2026-12-14
 - **Security: only admins pair phones.** A paired phone can read every shared list for a long time, so only Home Assistant admins can make a pairing code now. Other users do not see the 📱 button.
 - **Security: cooldown for "Optimise" and "Sync now".** Every user can still use them, but at most once in 30 seconds (per list for "Optimise"). Too soon, the page says "Please wait a moment".

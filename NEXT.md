@@ -3,7 +3,7 @@
 Neue Ideen zuerst hier sammeln; gebaut wird erst nach „mach es“.
 
 ## Gemeinsames Design (Entscheid 14.12.2026)
-**Status:** entschieden, nicht gebaut – wartet auf „mach es“. Details: magi1982/claude-agents → `wissen/UX/design-entscheide-2026-12.md`.
+**Status:** Panel gebaut in 0.6.0 (gleicher App-Kopf, ⋮-Menü, pro Zeile nur Abhaken, Text antippen = ändern). Offen: Akzent-Wahl Normal/Neon/Aurora, „Bewegung“, Designs Regenbogen/Weltall/Glas → neue Akzente (wie Family Planer 0.26), Karte auf gleiche Zeilen-Regel? Details: magi1982/claude-agents → `wissen/UX/design-entscheide-2026-12.md`.
 - Gemeinsamer App-Kopf (Logo, Name, 1 Statuszeile, max. 2 Icon-Knöpfe) mit 3-px-Akzent-Linie darunter.
 - Akzente: Normal (HA-Blau) · Neon (Standard: Violett, Magenta, Orange, Türkis) · Aurora. Akzent nur für Linie, Daten und Feiern, nie für Knöpfe, Text oder Flächen.
 - Basis = HA-Variablen (`--ds-*`), ohne HA-Theme Dark als Standard.

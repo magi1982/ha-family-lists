@@ -89,15 +89,17 @@ The sidebar now shows **Family Lists** (in German: **Family Listen**).
 ## Panel
 - **Tabs** for every list with the number of open items; the last chosen list is remembered.
 - **Add** an item at the top; it is sorted at once.
-- **Tap** an item to tick it off – no checkbox needed. The row stays struck through with a short progress bar
+- **Header:** the same app header as all apps (name, sync state, ⋮ menu, ⚙ settings) with a 3 px accent line.
+  The ⋮ menu holds *Categories*, *Optimise*, *Pair phone* and *Design*.
+- **Tap the circle** to tick an item off. The row stays struck through with a short progress bar
   (default 5 s, see *Hide done items after*), then moves to *Done*. Tap again in that time to undo.
-- **⇄ Move** an item to another category – the list remembers it for next time.
-- **Categories**: rename, reorder, add, delete, pick an **icon and colour** (48 icons). *Other* always stays last.
+- **Tap the text** to edit an item. In the same dialog, *Other category* moves it – the list remembers it for next time.
+- **Categories** (⋮ menu): rename, reorder, add, delete, pick an **icon and colour** (48 icons). *Other* always stays last.
 - **Store order** for grocery lists: the 16 categories in the order of a Swiss supermarket (flowers, fruit & veg,
   bread … frozen, drugstore, household, pets, other). New grocery lists get it automatically; lists you changed by hand
   only via *Apply store order*, with a before/after preview. Empty categories are hidden, the order stays.
-- **Optimise**: sorts everything again and (if an AI task is set) asks the AI about unknown items. Runs in the background.
-- **Design** (🎨 top right): *Standard* (follows Home Assistant), *Light*, *Dark*, *Rainbow*, *Space*, each as
+- **Optimise** (⋮ menu): sorts everything again and (if an AI task is set) asks the AI about unknown items. Runs in the background.
+- **Design** (⋮ menu): *Standard* (follows Home Assistant), *Light*, *Dark*, *Rainbow*, *Space*, each as
   *Standard*, *Transparent* or *Glass* – the same designs as Family Planer. The choice is saved **per Home Assistant user**.
 - **Pair phone** (📱 top right, admins only): QR code for the web page, see [Web page](#web-page). Only admins pair phones, because a paired phone can read all shared lists.
 - Top right: state of the web page (*in sync* / *error*); tap it to sync now. ⚙ opens the settings (admins only).

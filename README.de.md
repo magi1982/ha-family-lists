@@ -89,16 +89,18 @@ In der Seitenleiste erscheint **Family Listen**.
 ## Panel
 - **Reiter** für jede Liste mit der Zahl offener Einträge; die zuletzt gewählte Liste bleibt gemerkt.
 - Oben **hinzufügen**; der Eintrag wird sofort einsortiert.
-- Eintrag **antippen** hakt ab – ohne Häkchen-Kreis. Die Zeile bleibt durchgestrichen mit einem kurzen Fortschrittsbalken
+- **Kopf:** der gleiche App-Kopf wie in allen Apps (Name, Sync-Zustand, ⋮-Menü, ⚙ Einstellungen) mit 3-px-Akzent-Linie.
+  Im ⋮-Menü sind *Kategorien*, *Optimieren*, *Handy koppeln* und *Design*.
+- **Kreis antippen** hakt ab. Die Zeile bleibt durchgestrichen mit einem kurzen Fortschrittsbalken
   stehen (Standard 5 s, siehe *Erledigte ausblenden nach*) und wandert dann zu *Erledigt*. Nochmals antippen macht es rückgängig.
-- **⇄ Verschieben** in eine andere Kategorie – die Liste merkt es sich fürs nächste Mal.
-- **Kategorien**: umbenennen, sortieren, hinzufügen, löschen, **Icon und Farbe** wählen (48 Icons). *Sonstiges* bleibt immer zuletzt.
+- **Text antippen** ändert den Eintrag. Im gleichen Fenster verschiebt *Andere Kategorie* ihn – die Liste merkt es sich fürs nächste Mal.
+- **Kategorien** (⋮-Menü): umbenennen, sortieren, hinzufügen, löschen, **Icon und Farbe** wählen (48 Icons). *Sonstiges* bleibt immer zuletzt.
 - **Laden-Reihenfolge** für Lebensmittel-Listen: die 16 Kategorien in der Reihenfolge eines Schweizer Supermarkts
   (Blumen, Früchte & Gemüse, Brot … Tiefkühl, Drogerie, Haushalt, Tierbedarf, Sonstiges). Neue Lebensmittel-Listen bekommen
   sie automatisch; von Hand geänderte nur über *Laden-Reihenfolge anwenden* mit Vorher/Nachher-Vorschau. Leere Kategorien
   sind ausgeblendet, die Reihenfolge bleibt.
-- **Optimieren**: sortiert alles neu und fragt (wenn eine KI-Aufgabe gewählt ist) die KI nach unbekannten Einträgen. Läuft im Hintergrund.
-- **Design** (🎨 oben rechts): *Standard* (folgt Home Assistant), *Hell*, *Dunkel*, *Regenbogen*, *Weltall*, jeweils als
+- **Optimieren** (⋮-Menü): sortiert alles neu und fragt (wenn eine KI-Aufgabe gewählt ist) die KI nach unbekannten Einträgen. Läuft im Hintergrund.
+- **Design** (⋮-Menü): *Standard* (folgt Home Assistant), *Hell*, *Dunkel*, *Regenbogen*, *Weltall*, jeweils als
   *Standard*, *Transparent* oder *Glas* – dieselben Designs wie im Family Planer. Die Wahl gilt **pro Home-Assistant-Benutzer**.
 - **Handy koppeln** (📱 oben rechts, nur Admins): QR-Code für die Webseite, siehe [Webseite](#webseite). Nur Admins koppeln Handys, denn ein gekoppeltes Handy kann alle freigegebenen Listen lesen.
 - Oben rechts: Zustand der Webseite (*synchron* / *Fehler*); antippen synchronisiert sofort. ⚙ öffnet die Einstellungen (nur Admins).

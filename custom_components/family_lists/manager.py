@@ -425,19 +425,6 @@ class FamilyLists:
                 users.pop(key, None)
         self.changed()
 
-    def planer_theme(self) -> list[str] | None:
-        """Design and style of the Family Planer, if it is installed and loaded."""
-        for entry in self.hass.config_entries.async_entries("family_planer"):
-            planner = getattr(entry, "runtime_data", None)
-            if planner is None or not hasattr(planner, "theme"):
-                continue
-            try:
-                name, style = planner.theme()
-            except Exception:  # noqa: BLE001 - another integration; never break because of it
-                return None
-            return [name if name in listsettings.THEMES else "ha", style if style in listsettings.STYLES else "standard"]
-        return None
-
     # ------------------------------------------------------------------ views
     def snapshot(self) -> dict[str, Any]:
         out = []
@@ -475,7 +462,6 @@ class FamilyLists:
                          "icon": (st.attributes.get("icon") if st else None) or "mdi:format-list-checks",
                          "managed": (self._platform(entity) or "") in listsettings.OFF_PLATFORMS})
         return {"lists": rows, "max_categories": self.max_categories, **listsettings.display(self.settings),
-                "planer": self.planer_theme(),
                 "web_ready": bool(self.sync is not None and self.sync.cfg is not None),
                 "web_mode": None if self.sync is None or self.sync.cfg is None else
                 ("access" if self.sync.access_mode else "device")}

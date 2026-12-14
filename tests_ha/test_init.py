@@ -201,18 +201,17 @@ async def test_list_events(hass: HomeAssistant, loaded: MockConfigEntry) -> None
     assert not manager._timers
 
 
-async def test_user_prefs_are_bounded_and_planer_theme(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
+async def test_user_prefs_are_bounded_and_no_planer_internals(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
     manager = loaded.runtime_data
     for i in range(105):
         await manager.async_set_user_prefs(f"user{i}", {"theme": "dark"})
     assert len(manager.data["users"]) == 100
-    assert manager.planer_theme() is None
+    # the Family Planer design comes from its public websocket command in the browser, never from its runtime_data
     planer = MockConfigEntry(domain="family_planer")
     planer.add_to_hass(hass)
-    planer.runtime_data = MagicMock(theme=MagicMock(return_value=("space", "glass")))
-    assert manager.planer_theme() == ["space", "glass"]
-    planer.runtime_data.theme.side_effect = RuntimeError
-    assert manager.planer_theme() is None
+    planer.runtime_data = MagicMock()
+    assert "planer" not in manager.settings_view()
+    assert not planer.runtime_data.method_calls
 
 
 async def test_source_of_a_list(hass: HomeAssistant, loaded: MockConfigEntry) -> None:

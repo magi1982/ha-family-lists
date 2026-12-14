@@ -101,7 +101,7 @@ The sidebar now shows **Family Lists** (in German: **Family Listen**).
 - **Optimise** (⋮ menu): sorts everything again and (if an AI task is set) asks the AI about unknown items. Runs in the background.
 - **Design** (⋮ menu): *Standard* (follows Home Assistant), *Light*, *Dark*, *Rainbow*, *Space*, each as
   *Standard*, *Transparent* or *Glass* – the same designs as Family Planer. The choice is saved **per Home Assistant user**.
-- **Pair phone** (📱 top right, admins only): QR code for the web page, see [Web page](#web-page). Only admins pair phones, because a paired phone can read all shared lists.
+- **Pair phone** (📱 top right, admins and allowed users): QR code for the web page, see [Web page](#web-page). Only admins and the users in *Pairing allowed for* pair phones, because a paired phone can read all shared lists.
 - Top right: state of the web page (*in sync* / *error*); tap it to sync now. ⚙ opens the settings (admins only).
 
 ## Dashboard card
@@ -165,6 +165,7 @@ The card never shows the settings page; lists are chosen in the panel (⚙).
 | **Address of the page** | Only `https://` with a domain name (no IP, port, path or login). |
 | **Access service token** (optional) | Only if you put Cloudflare Access in front instead of pairing codes. |
 | **Sync interval** | 30–900 s for fetching ticks. Changes in Home Assistant are sent within seconds. |
+| **Pairing allowed for** | Home Assistant users that may pair phones besides admins, e.g. the user of the family tablet. Default: empty (admins only). Only active people are listed. Whoever may pair can give any phone lasting access to all shared lists. Allow only the family tablet. Removing devices stays admin-only. |
 | **Create new signing keys** | Creates two new keys (shown once). The old ones stop working immediately. |
 
 A diagnostic sensor **Web sync** shows `off`, `waiting`, `ok` or `error` (with the last error code, never content).
@@ -202,7 +203,7 @@ leave the Access fields empty, submit. Home Assistant shows two keys **once**. I
 Then *Deployments → ⋯ → Retry deployment* once, so the secrets are active. Within a minute the sensor shows `ok`.
 
 ### 4. Pair a phone
-In the panel tap **📱 Pair phone**. Scan the QR code with the phone camera – done; or open the page and type the
+In the panel tap **📱 Pair phone** (admins; other users only when they are in *Configure → Pairing allowed for*, e.g. the family tablet). Scan the QR code with the phone camera – done; or open the page and type the
 6-digit code. The code works **once**, for **10 minutes** and **3 tries** per address (20 in total).
 - **iPhone:** a Home Screen app has its own storage. After scanning, Safari shows *Share → Add to Home Screen*;
   open the new app and type the code shown (or choose *Use only here in the browser*).
@@ -224,7 +225,7 @@ Home Assistant. With `ACCESS_AUD` set the page uses Access and pairing is off. T
 
 ## How the web sync is secured
 - **The house stays closed.** Home Assistant only makes outgoing HTTPS requests. No open port, no webhook, no VPN; the page has no address of and no key for your home.
-- **Pairing instead of passwords.** A code is made in Home Assistant with the OS random source; only its HMAC leaves the house. Only Home Assistant admins can make a code. It works once, for 10 minutes, 3 tries per address and 20 in total (then it is gone – a stranger cannot use up your code). Attempts and data requests are also rate-limited per address. A paired device gets a random 256-bit key (stored as a hash only), sent as a `__Host-` cookie (Secure, HttpOnly, SameSite=Strict) or header. Removing a device in Home Assistant works at once; unused devices expire.
+- **Pairing instead of passwords.** A code is made in Home Assistant with the OS random source; only its HMAC leaves the house. Only Home Assistant admins and the users in *Pairing allowed for* (default: nobody) can make a code; only admins remove devices. It works once, for 10 minutes, 3 tries per address and 20 in total (then it is gone – a stranger cannot use up your code). Attempts and data requests are also rate-limited per address. A paired device gets a random 256-bit key (stored as a hash only), sent as a `__Host-` cookie (Secure, HttpOnly, SameSite=Strict) or header. Removing a device in Home Assistant works at once; unused devices expire.
 - **Separated paths.** Device keys never open the sync endpoints, sync signatures never open the page data.
 - **Signed in both directions.** Requests are signed with key A, answers with key B (HMAC-SHA256, ±60 s). Every answer is bound to the nonce of its request; nonces are stored, so nothing can be replayed. Home Assistant drops every unsigned or wrongly signed answer and never follows redirects.
 - **Almost nothing comes in.** From the web Home Assistant accepts exactly `{"v":1,"done":[ids],"undone":[ids]}` (max. 64 KB) and a strictly checked list of paired devices (id, name, dates). Ids are random UUIDs that Home Assistant created itself; unknown ids, ids of left-out lists, text and extra fields are ignored. The only possible effect is *item done / not done* – reversible, nothing is deleted.

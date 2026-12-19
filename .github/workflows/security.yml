@@ -34,8 +34,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
-      - run: npm i --no-save eslint@9.39.5 eslint-plugin-no-unsanitized@4.1.5
-      - run: npx eslint -c .github/eslint.security.mjs custom_components/family_lists/frontend worker/src
+      # Exact versions from tools/lint/package-lock.json, install scripts off (npm worms like Shai-Hulud)
+      - run: npm ci --ignore-scripts --prefix tools/lint
+      - run: tools/lint/node_modules/.bin/eslint -c tools/lint/eslint.security.mjs custom_components/family_lists/frontend worker/src
 
   secrets-in-repo:
     name: No real config committed

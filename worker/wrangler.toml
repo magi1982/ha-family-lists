@@ -1,4 +1,5 @@
 # Family Lists – Cloudflare Worker. TEMPLATE: copy to wrangler.local.toml (git-ignored) and fill in your values there.
+# Install first with "npm ci" (exact versions from package-lock.json, no install scripts).
 # Secrets (never in this file):  npx wrangler secret put KEY_REQUEST | KEY_RESPONSE | ALLOWED_EMAILS
 name = "family-lists"
 main = "src/index.js"

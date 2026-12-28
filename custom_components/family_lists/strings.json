@@ -31,6 +31,7 @@
         "menu_options": {
           "lists": "AI for categories",
           "web": "Web page (Cloudflare)",
+          "pairing": "Pairing allowed for",
           "keys": "Create new signing keys"
         }
       },
@@ -64,6 +65,16 @@
           "clear_token": "Switch from Cloudflare Access to pairing codes."
         }
       },
+      "pairing": {
+        "title": "Pairing allowed for",
+        "description": "Admins can always pair phones. Choose other Home Assistant users that may pair phones too, e.g. the user of the family tablet. Removing devices stays admin-only.",
+        "data": {
+          "pair_users": "Users that may pair phones"
+        },
+        "data_description": {
+          "pair_users": "Default: empty (admins only). Only active people are listed. Whoever may pair can give any phone lasting access to all lists. Allow only the family tablet."
+        }
+      },
       "keys": {
         "title": "Create new signing keys",
         "description": "Creates two new keys. The old ones stop working immediately; you must store the new ones in the Worker.",
@@ -79,7 +90,9 @@
     "error": {
       "invalid_url": "Only https with a domain name (no IP address, port, path or login).",
       "required": "Required when the web sync is on.",
-      "too_long": "Value too long."
+      "too_long": "Value too long.",
+      "unknown_user": "Choose only users from the list.",
+      "too_many": "Choose at most 20 users."
     },
     "abort": {
       "keys_unchanged": "Nothing changed."

@@ -12,6 +12,7 @@ from custom_components.family_lists import protocol
 from custom_components.family_lists.const import (
     CONF_KEY_REQ,
     CONF_KEY_RES,
+    CONF_PAIR_USERS,
     CONF_WEB_ENABLED,
     CONF_WEB_URL,
 )
@@ -30,6 +31,7 @@ async def test_subscribe_and_actions(hass: HomeAssistant, loaded: MockConfigEntr
     assert res["success"]
     event = await client.receive_json()
     assert event["event"]["admin"] is True
+    assert event["event"]["can_pair"] is True
     lists = event["event"]["lists"]
     other = lists[0]["categories"][-1]["id"]
     for msg in (
@@ -162,3 +164,63 @@ def test_allow_cooldown() -> None:
     assert manager.allow("b", 30)
     manager._last_action["a"] -= 31
     assert manager.allow("a", 30)
+
+
+async def _web_on(hass: HomeAssistant, entry: MockConfigEntry, **extra: Any) -> None:
+    hass.config_entries.async_update_entry(
+        entry,
+        options={**entry.options, CONF_WEB_ENABLED: True, CONF_WEB_URL: "https://lists.example.org",
+                 CONF_KEY_REQ: protocol.new_key(), CONF_KEY_RES: protocol.new_key(), **extra},
+    )
+    await hass.async_block_till_done()
+
+
+async def _can_pair(client: Any) -> bool:
+    res = await _send(client, {"type": "family_lists/subscribe"})
+    assert res["success"]
+    event = await client.receive_json()
+    return bool(event["event"]["can_pair"])
+
+
+async def test_pair_allowed_for_chosen_user(
+    hass: HomeAssistant, loaded: MockConfigEntry, hass_ws_client: Any, hass_admin_user: Any
+) -> None:
+    """The family tablet (no admin) may pair when an admin chose it; removing devices stays admin-only."""
+    hass_admin_user.groups = []  # the tablet user
+    await _web_on(hass, loaded, **{CONF_PAIR_USERS: [hass_admin_user.id]})
+    client = await hass_ws_client(hass)
+    assert await _can_pair(client) is True
+    sync = loaded.runtime_data.sync
+    pairing = {"url": "https://lists.example.org/#c=1", "code": "123456", "exp": 1}
+    with patch.object(type(sync), "async_new_pairing", AsyncMock(return_value=pairing)):
+        reply = await _send(client, {"type": "family_lists/pair", "name": "Kid"})
+    assert reply["success"] and reply["result"]["code"] == "123456" and reply["result"]["qr"]
+    with patch.object(type(sync), "async_auth", AsyncMock()) as auth:
+        reply = await _send(client, {"type": "family_lists/devices", "remove": "all"})
+    assert reply["error"]["code"] == "unauthorized"
+    auth.assert_not_called()
+
+
+async def test_pair_other_users_not_allowed(
+    hass: HomeAssistant, loaded: MockConfigEntry, hass_ws_client: Any, hass_admin_user: Any
+) -> None:
+    hass_admin_user.groups = []
+    await _web_on(hass, loaded, **{CONF_PAIR_USERS: ["someone-else", 42]})
+    client = await hass_ws_client(hass)
+    assert await _can_pair(client) is False
+    sync = loaded.runtime_data.sync
+    with patch.object(type(sync), "async_new_pairing", AsyncMock()) as new_pairing:
+        reply = await _send(client, {"type": "family_lists/pair", "name": "Kid"})
+    assert reply["error"]["code"] == "unauthorized"
+    new_pairing.assert_not_called()
+
+
+async def test_admin_can_pair_without_list(hass: HomeAssistant, loaded: MockConfigEntry, hass_ws_client: Any) -> None:
+    await _web_on(hass, loaded)
+    client = await hass_ws_client(hass)
+    assert await _can_pair(client) is True
+    sync = loaded.runtime_data.sync
+    pairing = {"url": "https://lists.example.org/#c=1", "code": "654321", "exp": 1}
+    with patch.object(type(sync), "async_new_pairing", AsyncMock(return_value=pairing)):
+        reply = await _send(client, {"type": "family_lists/pair", "name": "Tablet"})
+    assert reply["success"] and reply["result"]["code"] == "654321"

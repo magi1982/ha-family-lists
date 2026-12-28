@@ -15,7 +15,7 @@ jobs:
     name: Bandit (Python SAST)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -28,20 +28,21 @@ jobs:
     name: Unsafe DOM sinks (eslint no-unsanitized)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
-      - run: npm i --no-save eslint@9.39.5 eslint-plugin-no-unsanitized@4.1.5
-      - run: npx eslint -c .github/eslint.security.mjs custom_components/family_lists/frontend worker/src
+      # Exact versions from tools/lint/package-lock.json, install scripts off (npm worms like Shai-Hulud)
+      - run: npm ci --ignore-scripts --prefix tools/lint
+      - run: tools/lint/node_modules/.bin/eslint -c tools/lint/eslint.security.mjs custom_components/family_lists/frontend worker/src
 
   secrets-in-repo:
     name: No real config committed
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Template must keep its placeholders
@@ -49,3 +50,18 @@ jobs:
           grep -q 'lists.example.org' worker/wrangler.toml
           grep -q '00000000-0000-0000-0000-000000000000' worker/wrangler.toml
           ! git ls-files | grep -E '(^|/)(wrangler\.local\.toml|\.dev\.vars|\.env)$'
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -121,6 +121,24 @@ async def test_sensor_and_diagnostics(hass: HomeAssistant, loaded: MockConfigEnt
     assert diag["lists"] == 2
 
 
+async def test_diagnostics_hide_user_ids(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
+    hass.config_entries.async_update_entry(loaded, options={**loaded.options, "pair_users": ["user-id-a", "user-id-b"]})
+    await hass.async_block_till_done()
+    diag = await async_get_config_entry_diagnostics(hass, loaded)
+    assert diag["options"]["pair_users"] == "**REDACTED**"
+    assert diag["pair_users"] == 2
+    assert "user-id-a" not in str(diag)
+
+
+async def test_remove_deletes_stored_data(hass: HomeAssistant, loaded: MockConfigEntry, hass_storage: dict[str, Any]) -> None:
+    key = f"family_lists.{loaded.entry_id}"
+    await loaded.runtime_data.async_save()
+    assert key in hass_storage
+    assert await hass.config_entries.async_remove(loaded.entry_id)
+    await hass.async_block_till_done()
+    assert key not in hass_storage
+
+
 async def test_unreadable_lists(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
     manager = loaded.runtime_data
     hass.states.async_set("todo.baumarkt", "unavailable")
@@ -183,18 +201,17 @@ async def test_list_events(hass: HomeAssistant, loaded: MockConfigEntry) -> None
     assert not manager._timers
 
 
-async def test_user_prefs_are_bounded_and_planer_theme(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
+async def test_user_prefs_are_bounded_and_no_planer_internals(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
     manager = loaded.runtime_data
     for i in range(105):
         await manager.async_set_user_prefs(f"user{i}", {"theme": "dark"})
     assert len(manager.data["users"]) == 100
-    assert manager.planer_theme() is None
+    # the Family Planer design comes from its public websocket command in the browser, never from its runtime_data
     planer = MockConfigEntry(domain="family_planer")
     planer.add_to_hass(hass)
-    planer.runtime_data = MagicMock(theme=MagicMock(return_value=("space", "glass")))
-    assert manager.planer_theme() == ["space", "glass"]
-    planer.runtime_data.theme.side_effect = RuntimeError
-    assert manager.planer_theme() is None
+    planer.runtime_data = MagicMock()
+    assert "planer" not in manager.settings_view()
+    assert not planer.runtime_data.method_calls
 
 
 async def test_source_of_a_list(hass: HomeAssistant, loaded: MockConfigEntry) -> None:

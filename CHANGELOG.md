@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.2 – 2026-12-14
+- **Privacy: diagnostics without user ids.** The option *Pairing allowed for* stores Home Assistant user ids. The diagnostics file now shows only how many users are allowed, not their ids.
+- **Clean removal:** when you delete the integration, it also deletes its stored data (`.storage/family_lists.<entry_id>`: lists, categories, paired devices).
+- **No access to Family Planer internals:** the design "Like Family Planer" now comes from the public websocket command `family_planer/design` (Family Planer 0.26.1 or later). Lists no longer reads the `runtime_data` of the Family Planer. With an older Family Planer, "Standard" is used.
+- Tests for these changes.
+
+## 0.6.1 – 2026-12-14
+- **New option "Pairing allowed for"** (*Configure → Pairing allowed for*): choose Home Assistant users that may pair phones besides admins, e.g. the family tablet. Default: empty, so only admins pair phones as before. Only active people are listed; they are stored by user id (at most 20).
+- The server checks the right for every pairing code. The panel and the card show the 📱 button only to admins and allowed users (new snapshot field `can_pair`). Removing devices stays admin-only.
+
+## 0.6.0 – 2026-12-14
+- **Panel in the shared design of all apps:** the same app header instead of the blue bar – name, sync state, ⋮ menu and ⚙ settings, with a 3 px accent line (violet, magenta, orange, teal).
+- **⋮ menu:** *Categories*, *Optimise*, *Pair phone* and *Design* moved from the list card and the header into the menu.
+- **One control per row:** tap the circle to tick an item off. Tap the text to edit it; the edit dialog has *Other category* to move it. The pencil and move buttons in the panel rows are gone.
+- The dashboard card keeps its options (`show_tools`, `item_button`) and looks the same as before.
+
 ## 0.5.3 – 2026-12-14
 - **Security: only admins pair phones.** A paired phone can read every shared list for a long time, so only Home Assistant admins can make a pairing code now. Other users do not see the 📱 button.
 - **Security: cooldown for "Optimise" and "Sync now".** Every user can still use them, but at most once in 30 seconds (per list for "Optimise"). Too soon, the page says "Please wait a moment".

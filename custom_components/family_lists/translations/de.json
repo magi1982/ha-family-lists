@@ -31,6 +31,7 @@
         "menu_options": {
           "lists": "KI für Kategorien",
           "web": "Webseite (Cloudflare)",
+          "pairing": "Koppeln erlaubt für",
           "keys": "Neue Signatur-Schlüssel erzeugen"
         }
       },
@@ -64,6 +65,16 @@
           "clear_token": "Von Cloudflare Access auf Kopplungs-Codes wechseln."
         }
       },
+      "pairing": {
+        "title": "Koppeln erlaubt für",
+        "description": "Admins können immer Handys koppeln. Wähle andere Home-Assistant-Benutzer, die auch Handys koppeln dürfen, z. B. den Benutzer des Familien-Tablets. Geräte entfernen bleibt nur für Admins.",
+        "data": {
+          "pair_users": "Benutzer, die Handys koppeln dürfen"
+        },
+        "data_description": {
+          "pair_users": "Standard: leer (nur Admins). Nur aktive Personen stehen in der Liste. Wer koppeln darf, kann jedem Handy dauerhaft Zugriff auf alle Listen geben. Gib nur das Familien-Tablet frei."
+        }
+      },
       "keys": {
         "title": "Neue Signatur-Schlüssel erzeugen",
         "description": "Erzeugt zwei neue Schlüssel. Die alten gelten sofort nicht mehr; die neuen musst du im Worker hinterlegen.",
@@ -79,7 +90,9 @@
     "error": {
       "invalid_url": "Nur https mit Domainnamen (keine IP-Adresse, kein Port, Pfad oder Login).",
       "required": "Pflicht, wenn der Web-Sync an ist.",
-      "too_long": "Wert zu lang."
+      "too_long": "Wert zu lang.",
+      "unknown_user": "Wähle nur Benutzer aus der Liste.",
+      "too_many": "Wähle höchstens 20 Benutzer."
     },
     "abort": {
       "keys_unchanged": "Nichts geändert."

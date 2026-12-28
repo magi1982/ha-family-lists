@@ -62,6 +62,17 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex}
 .bar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:4px;height:var(--header-height,56px);padding:0 8px 0 4px;
   background:var(--app-header-background-color,var(--pri));color:var(--app-header-text-color,#fff);border-bottom:var(--app-header-border-bottom,none);flex:none}
 :host([themed]) .bar{background:color-mix(in srgb,var(--card) 82%,transparent);color:var(--text);border-bottom:1px solid var(--div);backdrop-filter:blur(14px)}
+:host([mode=panel]) .bar{background:var(--card);color:var(--text);border-bottom:1px solid var(--div)}
+/* shared design (2026-12-14): one app header for all apps, 3 px accent line (violet, magenta, orange, teal) */
+:host([mode=panel]) .bar::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:3px;background:linear-gradient(90deg,#8a2be2,#e0008f,#f57200,#00a38c);pointer-events:none}
+:host([mode=panel]) .bar .pill{border-color:var(--div);color:var(--sec)}
+.mback{position:fixed;inset:0;z-index:5;background:transparent}
+.mmenu{position:fixed;right:8px;top:calc(var(--header-height,56px) + 6px);z-index:6;min-width:220px;padding:6px;border-radius:12px;background:var(--card);color:var(--text);border:1px solid var(--div);box-shadow:0 6px 22px rgba(0,0,0,.22)}
+.mmenu button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:none;cursor:pointer;text-align:left}
+.mmenu button:hover,.mmenu button:focus-visible{background:color-mix(in srgb,var(--text) 8%,transparent)}
+.mmenu button[disabled]{opacity:.5;cursor:default}
+.cbb{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin:-10px -10px -10px -10px;border:0;background:none;padding:0;cursor:pointer;flex:none;border-radius:50%}
+.txb{border:0;background:none;padding:6px 0;text-align:left;cursor:pointer;color:inherit;min-height:40px}
 .bar h1{margin:0 0 0 12px;font-size:20px;font-weight:400;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .menu{display:flex}
 .hb{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}
@@ -246,7 +257,15 @@ class FamilyListsView extends HTMLElement {
     const darkChanged = this._hass && dark !== this._haDark;
     this._hass = h; this._haDark = dark;
     if (this._menu) this._menu.hass = h;
-    if (first) this._connect(); else if (darkChanged) this._render();
+    if (first) { this._connect(); this._askPlaner(h); } else if (darkChanged) this._render();
+  }
+  /** Design of the Family Planer over its public websocket command (no access to its internals). */
+  _askPlaner(h) {
+    if (!h || !h.callWS) return;
+    h.callWS({ type: 'family_planer/design' }).then((r) => {
+      const t = r && ST.THEME_KEYS.includes(r.theme) ? r.theme : 'ha';
+      this._planer = [t, 'standard']; this._render();
+    }).catch(() => { this._planer = null; });
   }
   set narrow(n) { this._narrow = n; if (this._menu) this._menu.narrow = n; }
   connectedCallback() {
@@ -268,6 +287,8 @@ class FamilyListsView extends HTMLElement {
   _cur() { return pickList(this._lists(), this._sel, this._panel ? '' : this._cfg.start_list); }
   _set() { return this._pendingSet || (this._snap && this._snap.settings) || { lists: [], max_categories: 10 }; }
   _admin() { return !!(this._snap && this._snap.admin); }
+  /** Pairing: admins and the users an admin chose in the options ("Pairing allowed for"); the server decides. */
+  _canPair() { return !!(this._snap && this._snap.can_pair); }
   _display() {
     const s = (this._snap && this._snap.settings) || {};
     const card = this._panel ? {} : this._cfg;
@@ -281,7 +302,7 @@ class FamilyListsView extends HTMLElement {
   _theme() {
     const s = (this._snap && this._snap.settings) || {};
     const card = this._panel ? {} : { theme: this._cfg.theme || '', style: this._cfg.style || '' };
-    return ST.resolveTheme({ card, user: (this._snap && this._snap.user_prefs) || {}, setting: s, planer: s.planer || null });
+    return ST.resolveTheme({ card, user: (this._snap && this._snap.user_prefs) || {}, setting: s, planer: this._planer || null });
   }
   _dark(theme) { return theme === 'ha' ? !!this._haDark : ST.DARK_THEMES.includes(theme); }
   _applyTheme() {
@@ -425,7 +446,7 @@ class FamilyListsView extends HTMLElement {
     this._render();
     this._ws('family_lists/user_prefs', { theme: prefs.theme || null, style: prefs.style || null }).catch((e) => this._fail(e));
   }
-  _go(view) { this._view = view; this._devices = null; this._move = null; this._edit = null; this._picker = false; this._render(); const s = this.shadowRoot.querySelector('.scroll'); if (s) s.scrollTop = 0; window.scrollTo(0, 0); }
+  _go(view) { this._more = false; this._view = view; this._devices = null; this._move = null; this._edit = null; this._picker = false; this._render(); const s = this.shadowRoot.querySelector('.scroll'); if (s) s.scrollTop = 0; window.scrollTo(0, 0); }
 
   // ------------------------------------------------------------------ building blocks
   _syncPill() {
@@ -434,13 +455,34 @@ class FamilyListsView extends HTMLElement {
     return h('button', { class: `pill ${sync.state}`, title: T.syncnow, 'aria-label': T.syncnow, onclick: () => this._ws('family_lists/sync_now', {}).catch((e) => this._fail(e)) },
       icon(sync.state === 'error' ? 'mdi:cloud-alert' : 'mdi:cloud-check-outline'), h('span', null, T.sync[sync.state] || ''));
   }
+  /** Panel header: the ⋮ menu holds the list tools (categories, optimise), phone pairing and the design picker. */
+  _moreItems(l) {
+    const T = this.T; const it = [];
+    const close = (fn) => () => { this._more = false; fn(); };
+    if (this._view === 'lists' && l && l.available !== false) {
+      const busy = !!(l.busy || (this._pend && this._pend[l.id]));
+      it.push(['mdi:shape-outline', T.cats, close(() => { this._edit = l.categories.map((c) => ({ ...c, ...(c.color ? {} : { color: '' }) })); this._store = null; this._render(); }), false]);
+      it.push(['mdi:auto-fix', T.optimize, close(() => { this._render(); this._optimize(l); }), busy]);
+    }
+    if (this._pairBtn()) it.push(['mdi:cellphone-link', T.pairBtn, close(() => this._openPair()), false]);
+    if (this._pickerBtn()) it.push(['mdi:palette', T.design, close(() => { this._picker = true; this._render(); }), false]);
+    return it;
+  }
+  _moreBtn(l) {
+    if (!this._moreItems(l).length) return null;
+    return h('button', { class: 'hb', title: this.T.more, 'aria-label': this.T.more, 'aria-haspopup': 'menu', 'aria-expanded': String(!!this._more), onclick: () => { this._more = !this._more; this._render(); } }, icon('mdi:dots-vertical'));
+  }
+  _moreMenu(l) {
+    return h('div', { class: 'mmenu', role: 'menu', onkeydown: (e) => { if (e.key === 'Escape') { this._more = false; this._render(); } } },
+      this._moreItems(l).map(([ic, label, fn, dis]) => h('button', { role: 'menuitem', disabled: dis, onclick: fn }, icon(ic), label)));
+  }
   _pickerBtn() {
     if (!this._display().picker || !this._snap) return null;
     return h('button', { class: 'hb', title: this.T.design, 'aria-label': this.T.design, onclick: () => { this._picker = true; this._render(); } }, icon('mdi:palette'));
   }
   _pairBtn() {
     const s = this._snap && this._snap.settings;
-    if (!s || s.web_mode !== 'device' || !this._admin() || (!this._panel && !this._cfg.show_pair)) return null; // pairing: admins only
+    if (!s || s.web_mode !== 'device' || !this._canPair() || (!this._panel && !this._cfg.show_pair)) return null; // admins + users chosen in the options
     return h('button', { class: 'hb', title: this.T.pairBtn, 'aria-label': this.T.pairBtn, onclick: () => this._openPair() }, icon('mdi:cellphone-link'));
   }
 
@@ -567,13 +609,22 @@ class FamilyListsView extends HTMLElement {
     const el = fading ? `-${Date.now() - this._fading.get(i.uid).start}ms` : '0ms';
     const st = { '--hide': `${disp.hide}s`, '--el': el };
     if (color) st['--cc'] = color;
+    if (this._panel) {
+      // shared design: one control per row (tick off); tap the text to edit it, the edit dialog can also change the category
+      const prow = h('div', { class: `lrow it${done ? ' done' : ''}${fading ? ' fading' : ''}`, style: st },
+        h('button', { class: 'cbb', role: 'checkbox', 'aria-checked': String(done), title: T.tick, 'aria-label': `${T.tick}: ${i.summary}`, onclick: () => { this._toggle(i); this._flashA11y(i, !done); } },
+          disp.checkbox ? h('span', { class: 'cb' }) : h('span', { class: 'dot' })),
+        h('button', { class: 'tx txb', title: done ? T.tick : T.rename, onclick: () => { if (done) { this._toggle(i); this._flashA11y(i, false); return; } this._rename = { uid: i.uid, text: i.summary }; this._render(); } }, i.summary));
+      if (fading) prow.append(h('span', { class: 'prog' }));
+      return prow;
+    }
     const row = h('div', { class: `lrow it${done ? ' done' : ''}${fading ? ' fading' : ''}`, role: 'checkbox', 'aria-checked': String(done), tabindex: '0',
       style: st,
       onclick: () => { this._toggle(i); this._flashA11y(i, !done); },
       onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._toggle(i); this._flashA11y(i, !done); } } },
     disp.checkbox ? h('span', { class: 'cb' }) : h('span', { class: 'dot' }), h('span', { class: 'tx' }, i.summary));
-    // panel: edit + move; card: option item_button (default edit – e.g. fix what a voice assistant misheard)
-    const btns = this._panel ? 'both' : (this._cfg.item_button || 'edit');
+    // card: option item_button (default edit – e.g. fix what a voice assistant misheard)
+    const btns = this._cfg.item_button || 'edit';
     if (!done && (btns === 'edit' || btns === 'both')) row.append(h('button', { class: 'ib', title: T.rename, 'aria-label': `${T.rename}: ${i.summary}`, onclick: (e) => { e.stopPropagation(); this._rename = { uid: i.uid, text: i.summary }; this._render(); } }, icon('mdi:pencil-outline')));
     if (!done && (btns === 'move' || btns === 'both')) row.append(h('button', { class: 'ib', title: T.move, 'aria-label': T.move, onclick: (e) => { e.stopPropagation(); this._move = i.summary; this._render(); } }, icon('mdi:swap-horizontal')));
     if (fading) row.append(h('span', { class: 'prog' }));
@@ -601,7 +652,7 @@ class FamilyListsView extends HTMLElement {
     const fadingSet = new Set(this._fading.keys());
     const g = this._items ? groupItems(l, this._items, fadingSet, disp.hide < 0, this._pos) : { pending: [], sections: [], open: [], done: [], openCount: 0 };
     const optBusy = !!(l.busy || (this._pend && this._pend[l.id]));
-    const tools = !card || cfg.show_tools;
+    const tools = card && cfg.show_tools; // panel: Categories and Optimise live in the ⋮ menu
     const showAdd = !card || cfg.show_add;
     const showSrc = (!card || cfg.show_source) && l.source && l.source.domain;
     const sub = [this._items ? fmt(T.open, { n: g.openCount }) : '', showSrc ? l.source.name : ''].filter(Boolean).join(' · ');
@@ -681,7 +732,7 @@ class FamilyListsView extends HTMLElement {
     const curTheme = s.theme || 'ha'; const curStyle = s.style || 'standard';
     const tname = (k) => ST.THEME_NAMES[k][this.lang];
     const themeGrid = h('div', { class: 'tgrid', role: 'group', 'aria-label': T.themeDefT }, themes.map((k) => {
-      const preview = k === 'planer' ? (s.planer ? s.planer[0] : 'ha') : k;
+      const preview = k === 'planer' ? (this._planer ? this._planer[0] : 'ha') : k;
       return h('button', { class: 'tg', 'aria-pressed': String(curTheme === k), onclick: () => this._saveSettings({ ...s, theme: k }) }, this._mini(preview, curStyle), tname(k));
     }));
     return [
@@ -690,7 +741,7 @@ class FamilyListsView extends HTMLElement {
         h('p', { class: 'hint' }, T.mHint), s.web_ready ? null : h('p', { class: 'note' }, T.webNotReady)),
       h('div', { class: 'card' }, head('mdi:palette', T.sLookT, T.sLookD),
         h('div', { class: 'sect' }, T.themeDefT), h('p', { class: 'hint', style: { margin: '0 2px' } }, T.themeDefD), themeGrid,
-        curTheme === 'planer' && !s.planer ? h('p', { class: 'note' }, T.planerMissing) : null,
+        curTheme === 'planer' && !this._planer ? h('p', { class: 'note' }, T.planerMissing) : null,
         h('div', { class: 'lgroup' },
           lrow('mdi:blur', T.style, null, this._seg(T.style, ST.STYLES.map((x) => [x, ST.STYLE_NAMES[x][this.lang]]), curStyle, (v) => this._saveSettings({ ...s, style: v }))),
           lrow('mdi:palette-swatch-variant', T.ccT, T.ccD, this._seg(T.ccT, ST.CC_CHOICES.map((x) => [x, T.cc[x]]), s.category_colors || 'icon', (v) => this._saveSettings({ ...s, category_colors: v }))),
@@ -741,7 +792,8 @@ class FamilyListsView extends HTMLElement {
         h('h3', null, T.renameT), h('div', { class: 'sub' }, T.renameD),
         h('input', { class: 'inp', style: { width: '100%', 'margin-top': '8px' }, value: R.text, maxlength: '255', 'data-key': 'rename', enterkeyhint: 'done', 'aria-label': T.renameT,
           oninput: (e) => { R.text = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { this._rename = null; this._render(); } } }),
-        h('div', { class: 'ea' }, h('span', { class: 'sp' }), h('button', { class: 'b', onclick: () => { this._rename = null; this._render(); } }, T.cancel), h('button', { class: 'b p', onclick: save }, T.save))));
+        h('div', { class: 'ea' }, this._panel && this._cur() && this._cur().categories.length ? h('button', { class: 'b ghost', onclick: () => { this._move = R.orig != null ? R.orig : R.text; this._rename = null; this._render(); } }, icon('mdi:swap-horizontal'), T.moveCat) : null,
+          h('span', { class: 'sp' }), h('button', { class: 'b', onclick: () => { this._rename = null; this._render(); } }, T.cancel), h('button', { class: 'b p', onclick: save }, T.save))));
     }
     if (this._move) {
       return h('div', { class: 'ov', onclick: close }, h('div', { class: 'dlg', role: 'dialog', 'aria-modal': 'true' },
@@ -798,7 +850,9 @@ class FamilyListsView extends HTMLElement {
       const ls = this._lists(); const l = this._cur();
       const chips = this._view === 'lists' && this._snap && ls.length ? this._chips(ls, l) : null;
       parts.push(h('div', { class: 'root' },
-        h('div', { class: 'bar' }, h('div', { class: 'menu' }), h('h1', null, this._view === 'settings' && this._admin() ? `${T.title} · ${T.settings}` : T.title), this._syncPill(), this._pairBtn(), this._pickerBtn(), gear),
+        h('div', { class: 'bar' }, h('div', { class: 'menu' }), h('h1', null, this._view === 'settings' && this._admin() ? `${T.title} · ${T.settings}` : T.title), this._syncPill(), this._moreBtn(l), gear),
+        this._more ? h('div', { class: 'mback', onclick: () => { this._more = false; this._render(); } }) : null,
+        this._more ? this._moreMenu(l) : null,
         h('div', { class: 'page' }, chips, body)));
     } else {
       const ls = this._lists(); const l = this._cur();

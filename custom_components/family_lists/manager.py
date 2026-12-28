@@ -11,6 +11,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 
+from homeassistant.auth.models import User
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_STATE_CHANGED
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
@@ -29,9 +30,11 @@ from .const import (
     CONF_AI_TASK,
     CONF_EXCLUDED,
     CONF_MAX_CATEGORIES,
+    CONF_PAIR_USERS,
     DEFAULT_MAX_CATEGORIES,
     DOMAIN,
     LIST_READ_TIMEOUT,
+    MAX_PAIR_USERS,
     STORAGE_VERSION,
 )
 from .protocol import COLORS, IdMap, clean_text, list_label
@@ -81,6 +84,16 @@ class FamilyLists:
     @property
     def excluded(self) -> set[str]:
         return {e for e in self.entry.options.get(CONF_EXCLUDED, []) if isinstance(e, str)}
+
+    @property
+    def pair_users(self) -> set[str]:
+        """Users that may pair phones besides admins (option "Pairing allowed for")."""
+        raw = self.entry.options.get(CONF_PAIR_USERS, [])
+        return {u for u in raw[:MAX_PAIR_USERS] if isinstance(u, str) and u} if isinstance(raw, list) else set()
+
+    def can_pair(self, user: User | None) -> bool:
+        """Admins always; other users only when an admin chose them in the options."""
+        return bool(user and (user.is_admin or user.id in self.pair_users))
 
     @property
     def settings(self) -> dict[str, Any]:
@@ -412,19 +425,6 @@ class FamilyLists:
                 users.pop(key, None)
         self.changed()
 
-    def planer_theme(self) -> list[str] | None:
-        """Design and style of the Family Planer, if it is installed and loaded."""
-        for entry in self.hass.config_entries.async_entries("family_planer"):
-            planner = getattr(entry, "runtime_data", None)
-            if planner is None or not hasattr(planner, "theme"):
-                continue
-            try:
-                name, style = planner.theme()
-            except Exception:  # noqa: BLE001 - another integration; never break because of it
-                return None
-            return [name if name in listsettings.THEMES else "ha", style if style in listsettings.STYLES else "standard"]
-        return None
-
     # ------------------------------------------------------------------ views
     def snapshot(self) -> dict[str, Any]:
         out = []
@@ -462,7 +462,6 @@ class FamilyLists:
                          "icon": (st.attributes.get("icon") if st else None) or "mdi:format-list-checks",
                          "managed": (self._platform(entity) or "") in listsettings.OFF_PLATFORMS})
         return {"lists": rows, "max_categories": self.max_categories, **listsettings.display(self.settings),
-                "planer": self.planer_theme(),
                 "web_ready": bool(self.sync is not None and self.sync.cfg is not None),
                 "web_mode": None if self.sync is None or self.sync.cfg is None else
                 ("access" if self.sync.access_mode else "device")}

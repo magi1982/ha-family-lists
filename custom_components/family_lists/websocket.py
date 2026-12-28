@@ -45,6 +45,7 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     def forward() -> None:
         connection.send_message(websocket_api.event_message(
             msg["id"], {**manager.snapshot(), "admin": bool(connection.user and connection.user.is_admin),
+                        "can_pair": manager.can_pair(connection.user),
                         "user_prefs": manager.user_prefs(connection.user.id if connection.user else None)}))
 
     connection.subscriptions[msg["id"]] = manager.add_listener(forward)
@@ -191,13 +192,18 @@ def _web(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: d
 
 @websocket_api.websocket_command({vol.Required("type"): "family_lists/pair",
                                   vol.Required("name"): vol.All(str, vol.Strip, vol.Length(min=1, max=MAX_DEVICE_NAME))})
-@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_pair(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """New one-time code for pairing a phone. Admins only: a paired device can read every shared list for a long time.
+    """New one-time code for pairing a phone. A paired device can read every shared list for a long time, so only
+    admins and the users an admin chose in the options ("Pairing allowed for", e.g. the family tablet) may do it.
+    Removing devices stays admin-only (ws_devices).
 
     Only the HMAC of the code leaves the house.
     """
+    manager = _manager(hass)
+    if manager is not None and not manager.can_pair(connection.user):
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, "pairing not allowed for this user")
+        return
     sync = _web(hass, connection, msg)
     if sync is None:
         return

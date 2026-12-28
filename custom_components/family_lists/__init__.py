@@ -9,10 +9,11 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
 from . import websocket
-from .const import DOMAIN, PANEL_COMPONENT, PANEL_URL, STATIC_URL
+from .const import DOMAIN, PANEL_COMPONENT, PANEL_URL, STATIC_URL, STORAGE_VERSION
 from .manager import FamilyLists
 from .sync import WebSync
 
@@ -82,3 +83,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: FamilyListsConfigEntry)
     if url := hass.data.get(DOMAIN, {}).pop("card_url", None):
         frontend.remove_extra_js_url(hass, url)
     return ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: FamilyListsConfigEntry) -> None:
+    """Delete the stored lists, categories and devices when the user deletes the integration."""
+    await Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}").async_remove()

@@ -110,3 +110,13 @@ test('done items the list could not delete stay hidden', () => {
   assert.equal(groupItems(list, [{ uid: '2', summary: 'B', status: 'needs_action' }]).openCount, 1);
   assert.equal(cardConfig({}).show_pair, true);
 });
+
+test('panel: one control per row, tools in the ⋮ menu (shared design 2026-12-14)', async () => {
+  const fs = await import('node:fs');
+  const view = fs.readFileSync(new URL('../../custom_components/family_lists/frontend/family-lists-view.js', import.meta.url), 'utf8');
+  assert.ok(view.includes("const tools = card && cfg.show_tools;"));
+  assert.ok(view.includes("h('button', { class: 'cbb', role: 'checkbox'"));
+  assert.ok(view.includes('_moreMenu(l)') && view.includes("'mdi:dots-vertical'"));
+  assert.ok(view.includes(':host([mode=panel]) .bar::after'));
+  assert.ok(!view.includes("this._panel ? 'both'"));
+});

@@ -1,0 +1,15 @@
+# Checks before every push (same as .github/workflows). One command per line.
+# Set up once: a Python 3.13 venv with requirements_test.txt, ruff==0.17.8, bandit==1.9.4 and zizmor==1.33.1, plus gitleaks and Node 22.
+# Only in the CI: hassfest, HACS.
+python -m pytest -q tests tests_ha -p no:cacheprovider --cov --cov-report=term-missing --cov-fail-under=95
+coverage report --include="*/config_flow.py" --fail-under=100
+mypy
+cd worker && node --test test/*.test.js
+node --test tests/js/*.test.mjs
+node tools/bundle.mjs && git diff --exit-code worker/dist
+bandit -q -r custom_components -x custom_components/family_lists/qrcodegen.py
+npm ci --silent --ignore-scripts --prefix tools/lint
+tools/lint/node_modules/.bin/eslint -c tools/lint/eslint.security.mjs custom_components/family_lists/frontend worker/src
+grep -q 'lists.example.org' worker/wrangler.toml && grep -q '00000000-0000-0000-0000-000000000000' worker/wrangler.toml
+gitleaks git --redact --no-banner --exit-code 1 .
+zizmor --offline --min-severity low .github/workflows/

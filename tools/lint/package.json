@@ -4,7 +4,7 @@
   "description": "Pinned tools for the CI security lint (eslint no-unsanitized). Install with: npm ci --ignore-scripts",
   "license": "MIT",
   "devDependencies": {
-    "eslint": "9.39.5",
+    "eslint": "10.17.0",
     "eslint-plugin-no-unsanitized": "4.1.5"
   }
 }

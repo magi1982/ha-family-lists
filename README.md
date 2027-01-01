@@ -271,12 +271,13 @@ Every Home Assistant to-do list works: Shopping list, Local to-do, Alexa, Google
 
 ## Known limitations
 - The web page shows only lists that you share with it; it can only tick items, not add or delete them.
+- Every Home Assistant user who may change a list can also sort it: move items, change categories and hide done items. Settings and removing phones are for admins only.
 - Some lists keep completed items (for example Alexa). Family Lists then hides them in the panel, the card and on the web page.
 
 ## Remove the integration
 1. *Settings → Devices & services → Family Lists → ⋮ → Delete.* The panel, the card and the stored categories go away. Your to-do lists stay.
 2. Uninstall it in the Marketplace (or HACS → Family Lists → ⋮ → *Remove*), then restart Home Assistant.
-3. If you use the web page: delete the Cloudflare Pages project and the D1 database.
+3. If you use the web page: Family Lists empties it and signs out every phone when you delete the integration or switch the web sync off. This needs a connection. Then delete the Cloudflare Pages project and the D1 database.
 
 ## Development
 ```bash

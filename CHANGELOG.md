@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.3 – 2027-01-01
+- **Web page is emptied:** when you switch the web sync off, change its address or delete the integration, Family Lists removes the lists from the web page and signs out every phone.
+- **Ticks are not lost:** when a shared list does not answer, for example after a restart, ticks made on the phone stay until the list is back (up to 15 minutes).
+- **Long texts with emoji** no longer stop the web sync.
+- **Rights of Home Assistant:** a user who may not see or change a to-do list cannot do so in Family Lists.
+- **Web page limits:** the limit for wrong codes counts per IPv6 network, not per address. *Publish the worker again to use this.*
+- **Less data:** the sensor *Web sync* no longer stores its time stamps in the history. The log no longer contains the entity id of a list.
+- Updated the development tools with known gaps (wrangler, ESLint).
+
 ## 0.6.2 – 2026-12-14
 - **Privacy: diagnostics without user ids.** The option *Pairing allowed for* stores Home Assistant user ids. The diagnostics file now shows only how many users are allowed, not their ids.
 - **Clean removal:** when you delete the integration, it also deletes its stored data (`.storage/family_lists.<entry_id>`: lists, categories, paired devices).

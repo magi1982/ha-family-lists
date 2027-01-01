@@ -1129,9 +1129,19 @@ async function deviceOf(request, store, now) {
   return { kind: 'user', id: dev.id, token, seen: dev.seen, idle };
 }
 
-/** Short hash of the client address (never stored in clear). */
+/** IPv6: one customer owns a whole /64 network, so the limits count per network and not per address. */
+function network(ip) {
+  if (!ip.includes(':') || ip.includes('.')) return ip;
+  const [head, tail] = ip.toLowerCase().split('%')[0].split('::');
+  const a = head ? head.split(':') : [];
+  const b = tail ? tail.split(':') : [];
+  const full = tail === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
+  return full.slice(0, 4).map((h) => h.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+
+/** Short hash of the client network (never stored in clear). */
 async function ipKey(request) {
-  return (await sha256Hex(utf8.encode(request.headers.get('cf-connecting-ip') || 'unknown'))).slice(0, 16);
+  return (await sha256Hex(utf8.encode(network(request.headers.get('cf-connecting-ip') || 'unknown')))).slice(0, 16);
 }
 
 async function identify(request, cfg, fetcher) {

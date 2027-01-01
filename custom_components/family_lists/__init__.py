@@ -15,7 +15,7 @@ from homeassistant.helpers.typing import ConfigType
 from . import websocket
 from .const import DOMAIN, PANEL_COMPONENT, PANEL_URL, STATIC_URL, STORAGE_VERSION
 from .manager import FamilyLists
-from .sync import WebSync
+from .sync import WebSync, async_clear_web, web_config
 
 PLATFORMS = [Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -70,13 +70,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: FamilyListsConfigEntry) 
 
 
 async def _async_reload(hass: HomeAssistant, entry: FamilyListsConfigEntry) -> None:
+    if entry.runtime_data.sync is not None:
+        await entry.runtime_data.sync.async_close(dict(entry.options))
     await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: FamilyListsConfigEntry) -> bool:
     manager = entry.runtime_data
     if manager.sync is not None:
-        manager.sync.stop()
+        await manager.sync.async_stop()
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     await manager.async_stop()
     frontend.async_remove_panel(hass, PANEL_URL)
@@ -86,5 +88,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: FamilyListsConfigEntry)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: FamilyListsConfigEntry) -> None:
-    """Delete the stored lists, categories and devices when the user deletes the integration."""
+    """Delete the stored lists, categories and devices when the user deletes the integration. Also empties the web page."""
+    if cfg := web_config(dict(entry.options)):
+        await async_clear_web(hass, cfg)
     await Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}").async_remove()

@@ -1,0 +1,4 @@
+# Findings of .github/scripts/security_check.py that are known. Changed code is a new finding.
+actions:ignore-comment|release.yml|4126d851  # only acts on pushes to main (job condition), never on pull requests
+semgrep:*|worker/dist/_worker.js|-  # built from worker/src by tools/bundle.mjs, the sources are checked and CI compares the build
+semgrep:*|worker/dist/worker.js|-  # built from worker/src by tools/bundle.mjs, the sources are checked and CI compares the build

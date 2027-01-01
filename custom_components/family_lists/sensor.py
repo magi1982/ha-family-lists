@@ -27,6 +27,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: FamilyListsConfigEntry, 
 
 class WebSyncSensor(SensorEntity):
     _attr_has_entity_name = True
+    _unrecorded_attributes = frozenset({"last_success", "items_updated"})  # change every minute
     _attr_translation_key = "web_sync"
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = STATES

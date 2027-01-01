@@ -203,3 +203,21 @@ def test_snapshot_ui_and_category_style_are_checked():
     assert snap["lists"][0]["cats"] == [{"id": "dairy", "name": "Milch", "k": "dairy", "co": "ice"},
                                         {"id": "c1", "name": "X", "k": "", "co": ""}]
     assert P.build_snapshot(lists, P.IdMap(), ui={"category_colors": "x", "hide_done_after": "5"})["ui"] == {"cc": "icon", "hide": 5}
+
+
+def test_text_length_like_the_web_page():
+    """JavaScript counts an emoji as two: a long text with emoji must still fit the schema of the page."""
+    for text in ("🍎" * 300, "a" * 199 + "🍎🍎", "a" * 300):
+        out = P.clean_text(text, P.MAX_TEXT)
+        assert 199 <= len(out.encode("utf-16-le")) // 2 <= P.MAX_TEXT
+    assert len(P.list_label("🍎" * 31).encode("utf-16-le")) // 2 <= P.MAX_NAME
+
+
+def test_ids_of_a_list_without_answer_stay():
+    ids = P.IdMap()
+    P.build_snapshot(_lists(), ids)
+    before = dict(ids.items), dict(ids.lists)
+    P.build_snapshot([], ids, keep={lst["entity"] for lst in _lists()})
+    assert (ids.items, ids.lists) == before
+    P.build_snapshot([], ids)
+    assert not ids.items

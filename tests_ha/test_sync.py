@@ -29,6 +29,8 @@ from custom_components.family_lists.sync import (
     web_config,
 )
 
+from .conftest import ITEMS
+
 URL = "https://lists.example.org"
 
 
@@ -134,3 +136,120 @@ async def test_pairing_and_devices(hass: HomeAssistant, loaded: MockConfigEntry)
             await sync.async_auth()
         except SyncError as err:
             assert str(err).startswith("response_")
+
+
+async def test_switching_off_empties_the_page(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
+    await _web(hass, loaded)
+    sent: list[tuple[str, dict[str, Any]]] = []
+
+    async def fake(_hass: HomeAssistant, _cfg: dict[str, Any], method: str, path: str, body: bytes) -> bytes:
+        sent.append((path, json.loads(body)))
+        return b'{"v":1,"rev":2}' if path == PATH_LISTS else b'{"v":1,"devices":[]}'
+
+    with patch("custom_components.family_lists.sync.signed_request", side_effect=fake):
+        hass.config_entries.async_update_entry(loaded, options={**loaded.options, "interval": 120})
+        await hass.async_block_till_done()
+        assert not sent  # the same page: nothing is removed
+        hass.config_entries.async_update_entry(loaded, options={**loaded.options, CONF_WEB_ENABLED: False})
+        await hass.async_block_till_done()
+    assert [p for p, _ in sent] == [PATH_LISTS, PATH_AUTH]
+    assert sent[0][1]["lists"] == [] and sent[1][1]["remove"] == "all"
+    assert loaded.runtime_data.sync.cfg is None
+
+
+async def test_remove_empties_the_page_and_survives_errors(hass: HomeAssistant, loaded: MockConfigEntry, caplog: Any) -> None:
+    await _web(hass, loaded)
+    with patch("custom_components.family_lists.sync.signed_request", side_effect=SyncError("network")) as req:
+        assert await hass.config_entries.async_remove(loaded.entry_id)
+        await hass.async_block_till_done()
+    assert req.call_count == 1 and "Could not empty the web page (network)" in caplog.text
+
+
+async def test_list_without_answer_keeps_ticks(hass: HomeAssistant, loaded: MockConfigEntry, todo_calls: list[ServiceCall]) -> None:
+    """After a restart a list can be unavailable for a moment: no upload (the page would drop the ticks), ids stay."""
+    sync = await _web(hass, loaded)
+    manager = loaded.runtime_data
+    await manager.async_save_settings({**manager.settings, "modes": {"todo.einkauf": "web", "todo.baumarkt": "web"}, "order": [], "max_categories": 10})
+    protocol.build_snapshot(await manager.async_web_lists(), manager.ids)
+    web_id = manager.ids.items["todo.einkauf|u1"]
+    hass.states.async_set("todo.einkauf", "unavailable")
+    paths: list[str] = []
+
+    async def fake(method: str, path: str, body: bytes) -> bytes:
+        paths.append(path)
+        return {PATH_AUTH: b'{"v":1,"devices":[]}', PATH_LISTS: b'{"v":1,"rev":1}',
+                PATH_CHANGES: json.dumps({"v": 1, "done": [web_id], "undone": []}).encode()}[path]
+
+    with patch.object(sync, "_request", side_effect=fake):
+        await sync.async_run()
+        assert PATH_LISTS not in paths and not todo_calls
+        assert manager.ids.items["todo.einkauf|u1"] == web_id
+        sync._missing["todo.einkauf"] -= 1000  # still gone after the grace time: show the other lists
+        await sync.async_run()
+        assert PATH_LISTS in paths and manager.ids.items["todo.einkauf|u1"] == web_id
+        hass.states.async_set("todo.einkauf", "2", {"friendly_name": "Einkauf"})
+        await sync.async_run()
+    assert todo_calls and todo_calls[0].data["item"] == "u1" and not sync._missing
+
+
+async def test_each_list_has_its_own_waiting_time(hass: HomeAssistant, loaded: MockConfigEntry, todo_calls: list[ServiceCall]) -> None:
+    """One list is gone for good: another one that fails for a moment still keeps its ticks. A tick is done only once."""
+    sync = await _web(hass, loaded)
+    manager = loaded.runtime_data
+    await manager.async_save_settings({**manager.settings, "modes": {"todo.einkauf": "web", "todo.baumarkt": "web"}, "order": [], "max_categories": 10})
+    protocol.build_snapshot(await manager.async_web_lists(), manager.ids)
+    web_id = manager.ids.items["todo.einkauf|u1"]
+    paths: list[str] = []
+
+    async def fake(method: str, path: str, body: bytes) -> bytes:
+        paths.append(path)
+        return {PATH_AUTH: b'{"v":1,"devices":[]}', PATH_LISTS: b'{"v":1,"rev":1}',
+                PATH_CHANGES: json.dumps({"v": 1, "done": ticks, "undone": []}).encode()}[path]
+
+    ticks = [web_id]
+    hass.states.async_set("todo.baumarkt", "unavailable")
+    with patch.object(sync, "_request", side_effect=fake):
+        await sync.async_run()  # waits for baumarkt, but applies the tick
+        await sync.async_run()  # the page reports it again
+        assert PATH_LISTS not in paths and len(todo_calls) == 1
+        ticks.clear()  # taken back on the phone: the page sends nothing for it any more
+        hass.states.async_set("todo.baumarkt", "1")  # even when the list is back right now
+        with patch.dict(ITEMS, {"todo.einkauf": [{"uid": "u1", "summary": "Milch", "status": "completed"}]}):
+            await sync.async_run()
+            assert PATH_LISTS not in paths
+        hass.states.async_set("todo.baumarkt", "unavailable")
+        await sync.async_run()
+        assert [c.data["status"] for c in todo_calls] == ["completed", "needs_action"] and not sync._applied
+        ticks.append(web_id)
+        sync._missing["todo.baumarkt"] -= 1000
+        hass.states.async_set("todo.einkauf", "unavailable")
+        await sync.async_run()
+        assert PATH_LISTS not in paths
+
+
+async def test_nothing_is_uploaded_after_the_removal(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
+    """A round that is still running must not fill the page again."""
+    import asyncio
+
+    sync = await _web(hass, loaded)
+    go, sent = asyncio.Event(), []
+
+    async def slow() -> list[dict[str, Any]]:
+        await go.wait()
+        return []
+
+    async def fake(_hass: HomeAssistant, _cfg: dict[str, Any], method: str, path: str, body: bytes) -> bytes:
+        sent.append((path, json.loads(body) if body else None))
+        return b'{"v":1,"rev":2}' if path == PATH_LISTS else b'{"v":1,"devices":[]}'
+
+    with patch("custom_components.family_lists.sync.signed_request", side_effect=fake), patch.object(
+        loaded.runtime_data, "async_web_lists", side_effect=slow
+    ):
+        running = hass.async_create_task(sync.async_run())
+        await asyncio.sleep(0)
+        removal = hass.async_create_task(hass.config_entries.async_remove(loaded.entry_id))
+        await asyncio.sleep(0)
+        go.set()
+        await asyncio.gather(running, removal)
+    lists = [body for path, body in sent if path == PATH_LISTS]
+    assert len(lists) == 1 and lists[0]["lists"] == []

@@ -72,7 +72,10 @@ def is_id(value: object) -> bool:
 def clean_text(value: object, limit: int) -> str:
     """Printable text only: control, format (bidi) and private-use characters removed, whitespace folded."""
     text = "".join(ch for ch in str(value or "") if unicodedata.category(ch)[0] != "C")
-    return " ".join(text.split())[:limit]
+    text = " ".join(text.split())[:limit]
+    while len(text.encode("utf-16-le")) // 2 > limit:  # the web page counts an emoji as two
+        text = text[:-1]
+    return text
 
 
 def list_label(friendly_name: str) -> str:
@@ -87,7 +90,7 @@ def list_label(friendly_name: str) -> str:
     name = name.rstrip(":").strip()
     if "@" in name:
         name = " ".join(w for w in name.split() if "@" not in w)
-    return name[:MAX_NAME] or "Liste"
+    return clean_text(name, MAX_NAME) or "Liste"
 
 
 # ----------------------------------------------------------------------------- url
@@ -289,11 +292,13 @@ class IdMap:
 
 
 # ----------------------------------------------------------------------------- snapshot
-def build_snapshot(lists: list[dict[str, Any]], ids: IdMap, now: float | None = None, ui: dict[str, Any] | None = None) -> dict[str, Any]:
+def build_snapshot(lists: list[dict[str, Any]], ids: IdMap, now: float | None = None, ui: dict[str, Any] | None = None,
+                   keep: set[str] | None = None) -> dict[str, Any]:
     """Snapshot for the web.
 
     `lists`: [{"entity", "name", "categories": [{"id","name"}], "items": [todo items], "map": {summary: cat}}]
     Returns the JSON-ready payload; prunes ids of items that are gone.
+    `keep`: shared lists that cannot be read right now; their ids stay.
     """
     keep_items: set[str] = set()
     keep_lists: set[str] = set()
@@ -318,6 +323,9 @@ def build_snapshot(lists: list[dict[str, Any]], ids: IdMap, now: float | None = 
             items.append({"id": ids.item_id(entity, uid), "t": clean_text(summary, MAX_TEXT),
                           "c": cat if cat in cat_ids else "other", "d": it.get("status") == "completed"})
         out.append({"id": ids.list_id(entity), "name": list_label(lst.get("name", "")), "cats": cats, "items": items})
+    if keep:
+        keep_lists |= keep
+        keep_items |= {k for k in ids.items if k.split("|", 1)[0] in keep}
     ids.prune(keep_items, keep_lists)
     ui = ui or {}
     ui_out = {"cc": ui.get("category_colors") if ui.get("category_colors") in UI_CATEGORY_COLORS else "icon",

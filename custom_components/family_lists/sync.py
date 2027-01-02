@@ -33,6 +33,8 @@ from .const import (
     HTTP_TIMEOUT,
     MAX_INTERVAL,
     MIN_INTERVAL,
+    MISSING_GRACE,
+    STOP_TIMEOUT,
 )
 
 if TYPE_CHECKING:
@@ -73,6 +75,59 @@ def web_config(options: dict[str, Any]) -> dict[str, Any] | None:
             "interval": max(MIN_INTERVAL, min(MAX_INTERVAL, interval))}
 
 
+async def signed_request(hass: HomeAssistant, cfg: dict[str, Any], method: str, path: str, body: bytes) -> bytes:
+    """One signed request to the web page; the answer is checked before it is returned. Raises SyncError."""
+    headers = protocol.sign_request(cfg["key_req"], method, path, body)
+    nonce = headers["X-FL-Nonce"]
+    headers["Accept"] = "application/json"
+    if cfg["client_id"]:  # only with Cloudflare Access in front
+        headers.update({"CF-Access-Client-Id": cfg["client_id"], "CF-Access-Client-Secret": cfg["client_secret"]})
+    if body:
+        headers["Content-Type"] = "application/json"
+    session = async_get_clientsession(hass)  # TLS certificates are always verified
+    try:
+        async with session.request(method, cfg["url"] + path, data=body or None, headers=headers,
+                                   allow_redirects=False,
+                                   timeout=aiohttp.ClientTimeout(total=HTTP_TIMEOUT)) as resp:
+            status, resp_headers = resp.status, dict(resp.headers)
+            buf = bytearray()
+            async for chunk in resp.content.iter_chunked(8192):
+                buf += chunk
+                if len(buf) > protocol.MAX_RESPONSE_BYTES:
+                    raise SyncError("too_large")  # stop reading at once
+            data = bytes(buf)
+    except TimeoutError as err:
+        raise SyncError("timeout") from err
+    except aiohttp.ClientError as err:
+        raise SyncError("network") from err
+    if len(data) > protocol.MAX_RESPONSE_BYTES:
+        raise SyncError("too_large")
+    if status in (301, 302, 303, 307, 308):
+        raise SyncError("redirect")  # e.g. an Access login page: never followed
+    if status != 200:
+        raise SyncError(f"http_{status}")
+    try:
+        protocol.verify_response(cfg["key_res"], nonce, resp_headers, status, data)
+    except protocol.ProtocolError as err:
+        raise SyncError(f"response_{err}") from err
+    return data
+
+
+async def async_clear_web(hass: HomeAssistant, cfg: dict[str, Any]) -> bool:
+    """Web sync switched off, moved or deleted: empty the page and sign out every phone. Best effort, never raises."""
+    empty = json.dumps(protocol.build_snapshot([], protocol.IdMap()), separators=(",", ":")).encode()
+    disp = listsettings.display({})
+    auth = json.dumps(protocol.build_auth(disp["device_idle"], None, "all", disp["web_decoy"]), separators=(",", ":")).encode()
+    try:
+        protocol.parse_ack(await signed_request(hass, cfg, "PUT", PATH_LISTS, empty))
+        if not cfg["client_id"]:  # with Cloudflare Access there are no paired phones
+            protocol.parse_devices(await signed_request(hass, cfg, "PUT", PATH_AUTH, auth))
+    except (SyncError, protocol.ProtocolError) as err:
+        _LOGGER.warning("Could not empty the web page (%s). The last lists stay there until you delete the page", err)
+        return False
+    return True
+
+
 class WebSync:
     def __init__(self, hass: HomeAssistant, manager: FamilyLists, options: dict[str, Any]) -> None:
         self.hass = hass
@@ -84,6 +139,8 @@ class WebSync:
         self._listeners: list[Callable[[], None]] = []
         self._last_hash = ""
         self._last_upload = 0.0
+        self._missing: dict[str, float] = {}  # list that does not answer -> since when
+        self._applied: dict[str, str] = {}  # ticks that are done here but not yet uploaded: do each one only once
         self.state = "off" if self.cfg is None else "waiting"
         self._reauth_started = False
         self.last_success: datetime | None = None
@@ -107,6 +164,16 @@ class WebSync:
                 unsub()
         self._unsub_interval = self._unsub_soon = None
 
+    async def async_stop(self) -> None:
+        """Before an unload: nothing is sent any more, and a request that is on its way is finished."""
+        self.stop()
+        self.cfg = None
+        try:
+            async with asyncio.timeout(STOP_TIMEOUT), self._lock:
+                pass
+        except TimeoutError:
+            _LOGGER.debug("A sync round did not end in time")
+
     @callback
     def add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
         self._listeners.append(cb)
@@ -116,6 +183,16 @@ class WebSync:
             if cb in self._listeners:
                 self._listeners.remove(cb)
         return remove
+
+    async def async_close(self, options: dict[str, Any]) -> None:
+        """Before a reload: if the page is no longer used with the new options, leave nothing behind there."""
+        new = web_config(options)
+        if self.cfg is None or (new is not None and new["url"] == self.cfg["url"]):
+            return
+        self.stop()
+        async with self._lock:  # a running round must not upload again afterwards
+            cfg, self.cfg = self.cfg, None
+            await async_clear_web(self.hass, cfg)
 
     def status(self) -> dict[str, Any]:
         return {"state": self.state, "last_success": self.last_success.isoformat() if self.last_success else None,
@@ -154,7 +231,8 @@ class WebSync:
             try:
                 applied = await self._round()
             except SyncError as err:
-                self._fail(str(err))
+                if self.cfg is not None:  # None: stopped in the middle of a round
+                    self._fail(str(err))
                 return
             except protocol.ProtocolError as err:
                 self._fail(f"answer_{err}")
@@ -189,15 +267,35 @@ class WebSync:
                 await self.async_auth()  # page settings (decoy page, idle limit) changed in Home Assistant
             except SyncError as err:
                 _LOGGER.debug("Could not send the page settings: %s", err)
-        snapshot = protocol.build_snapshot(await self.manager.async_web_lists(), self.manager.ids,
-                                           ui=listsettings.display(self.manager.settings))
+        lists = await self.manager.async_web_lists()
+        missing = set(self.manager.web_entities()) - {lst["entity"] for lst in lists}
+        snapshot = protocol.build_snapshot(lists, self.manager.ids, ui=listsettings.display(self.manager.settings), keep=missing)
         digest = protocol.snapshot_hash(snapshot)
         self.manager.schedule_save()  # new ids must survive a restart
-        if digest != self._last_hash or time.time() - self._last_upload > FULL_UPLOAD_EVERY:
+        # A list that does not answer (e.g. right after a restart): the page would drop the ticks made on the phone.
+        # So keep the old page for a while; after that, show the other lists without it. Each list has its own time.
+        now = time.time()
+        self._missing = {entity: self._missing.get(entity, now) for entity in missing}
+        wait = any(now - since < MISSING_GRACE for since in self._missing.values())
+        if not wait and self._applied:  # taken back on the phone since the last round? Do that first, an upload would forget it
+            done, undone = protocol.parse_changes(await self._request("GET", PATH_CHANGES, b""))
+            wait = not self._applied.keys() <= done | undone
+        if wait:
+            _LOGGER.debug("%s shared lists do not answer, no upload for now", len(missing))
+        elif digest != self._last_hash or time.time() - self._last_upload > FULL_UPLOAD_EVERY:
             body = json.dumps(snapshot, separators=(",", ":"), ensure_ascii=False).encode()
             protocol.parse_ack(await self._request("PUT", PATH_LISTS, body))
             self._last_hash, self._last_upload = digest, time.time()
+            self._applied = {}
         done, undone = protocol.parse_changes(await self._request("GET", PATH_CHANGES, b""))
+        # Without an upload the page reports the same tick again. It must not undo a later change in Home Assistant.
+        asked = {**dict.fromkeys(done, "completed"), **dict.fromkeys(undone, "needs_action")}
+        # A tick that is gone again was taken back on the phone. The page sends nothing for it, its copy is still the old one.
+        opposite = {"completed": "needs_action", "needs_action": "completed"}
+        back = {i: opposite[status] for i, status in self._applied.items() if i not in asked}
+        self._applied = {i: status for i, status in self._applied.items() if i in back or asked.get(i) == status}
+        done = (done - set(self._applied)) | {i for i, status in back.items() if status == "completed"}
+        undone = (undone - set(self._applied)) | {i for i, status in back.items() if status == "needs_action"}
         if not done and not undone:
             return 0
         current: dict[str, dict[str, str]] = {}
@@ -206,6 +304,7 @@ class WebSync:
             if items is not None:
                 current[entity] = {i["uid"]: str(i.get("status")) for i in items if isinstance(i.get("uid"), str)}
         actions = protocol.plan_actions(done, undone, self.manager.ids, current, set(self.manager.web_entities()))
+        failed: set[tuple[str, str]] = set()
         for act in actions:
             try:
                 await self.hass.services.async_call(
@@ -213,9 +312,17 @@ class WebSync:
                     target={"entity_id": act.entity}, blocking=True)
             except Exception as err:  # noqa: BLE001 - one failing list must not stop the others
                 _LOGGER.debug("Could not update an item of %s: %s", act.entity, type(err).__name__)
+                failed.add((act.entity, act.uid))
                 continue
             self.manager.forget_items_cache(act.entity)
             self.applied_total += 1
+        for web_id in done | undone:
+            hit = self.manager.ids.lookup(web_id)
+            if hit is not None and hit[0] in current and hit not in failed:
+                if web_id in back:
+                    self._applied.pop(web_id, None)
+                else:
+                    self._applied[web_id] = asked[web_id]
         if actions:
             self._last_hash = ""  # force upload of the new state
         return len(actions)
@@ -250,40 +357,6 @@ class WebSync:
         return {"code": code, "url": f"{self.cfg['url']}/#pair={code}", "exp": exp}
 
     async def _request(self, method: str, path: str, body: bytes) -> bytes:
-        cfg = self.cfg
-        if cfg is None:
+        if self.cfg is None:
             raise SyncError("off")
-        headers = protocol.sign_request(cfg["key_req"], method, path, body)
-        nonce = headers["X-FL-Nonce"]
-        headers["Accept"] = "application/json"
-        if cfg["client_id"]:  # only with Cloudflare Access in front
-            headers.update({"CF-Access-Client-Id": cfg["client_id"], "CF-Access-Client-Secret": cfg["client_secret"]})
-        if body:
-            headers["Content-Type"] = "application/json"
-        session = async_get_clientsession(self.hass)  # TLS certificates are always verified
-        try:
-            async with session.request(method, cfg["url"] + path, data=body or None, headers=headers,
-                                       allow_redirects=False,
-                                       timeout=aiohttp.ClientTimeout(total=HTTP_TIMEOUT)) as resp:
-                status, resp_headers = resp.status, dict(resp.headers)
-                buf = bytearray()
-                async for chunk in resp.content.iter_chunked(8192):
-                    buf += chunk
-                    if len(buf) > protocol.MAX_RESPONSE_BYTES:
-                        raise SyncError("too_large")  # stop reading at once
-                data = bytes(buf)
-        except TimeoutError as err:
-            raise SyncError("timeout") from err
-        except aiohttp.ClientError as err:
-            raise SyncError("network") from err
-        if len(data) > protocol.MAX_RESPONSE_BYTES:
-            raise SyncError("too_large")
-        if status in (301, 302, 303, 307, 308):
-            raise SyncError("redirect")  # e.g. an Access login page: never followed
-        if status != 200:
-            raise SyncError(f"http_{status}")
-        try:
-            protocol.verify_response(cfg["key_res"], nonce, resp_headers, status, data)
-        except protocol.ProtocolError as err:
-            raise SyncError(f"response_{err}") from err
-        return data
+        return await signed_request(self.hass, self.cfg, method, path, body)

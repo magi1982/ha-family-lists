@@ -4,9 +4,15 @@ from __future__ import annotations
 from typing import Any, cast
 
 import voluptuous as vol
+from homeassistant.auth.permissions.const import (
+    CAT_ENTITIES,
+    POLICY_CONTROL,
+    POLICY_READ,
+)
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import Unauthorized
 
 from . import listsettings, qrcodegen
 from .const import DOMAIN
@@ -33,6 +39,17 @@ def async_register(hass: HomeAssistant) -> None:
         websocket_api.async_register_command(hass, handler)
 
 
+def _may(connection: websocket_api.ActiveConnection, entity: str, policy: str) -> bool:
+    """The rights that Home Assistant gives this user for the list (normal users may see and change every list)."""
+    return bool(connection.user and connection.user.permissions.check_entity(entity, policy))
+
+
+def _need(connection: websocket_api.ActiveConnection, entity: str) -> None:
+    """Every user may sort lists, like in the to-do app. Only a user who may not change the list is refused."""
+    if not _may(connection, entity, POLICY_CONTROL):
+        raise Unauthorized(perm_category=CAT_ENTITIES, entity_id=entity, permission=POLICY_CONTROL)
+
+
 @websocket_api.websocket_command({vol.Required("type"): "family_lists/subscribe"})
 @callback
 def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
@@ -43,8 +60,11 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 
     @callback
     def forward() -> None:
+        snap = manager.snapshot()
+        snap["lists"] = [row for row in snap["lists"] if _may(connection, row["id"], POLICY_READ)]
+        snap["settings"] = {**snap["settings"], "lists": [row for row in snap["settings"]["lists"] if _may(connection, row["id"], POLICY_READ)]}
         connection.send_message(websocket_api.event_message(
-            msg["id"], {**manager.snapshot(), "admin": bool(connection.user and connection.user.is_admin),
+            msg["id"], {**snap, "admin": bool(connection.user and connection.user.is_admin),
                         "can_pair": manager.can_pair(connection.user),
                         "user_prefs": manager.user_prefs(connection.user.id if connection.user else None)}))
 
@@ -56,6 +76,7 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 @websocket_api.websocket_command({vol.Required("type"): "family_lists/optimize", vol.Required("list_id"): ENTITY})
 @websocket_api.async_response
 async def ws_optimize(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    _need(connection, msg["list_id"])
     manager = _manager(hass)
     try:
         if manager is None or msg["list_id"] not in manager.entities():
@@ -73,6 +94,7 @@ async def ws_optimize(hass: HomeAssistant, connection: websocket_api.ActiveConne
                                   vol.Required("category_id"): CAT_ID})
 @websocket_api.async_response
 async def ws_assign(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    _need(connection, msg["list_id"])
     manager = _manager(hass)
     try:
         if manager is None:
@@ -92,6 +114,7 @@ async def ws_assign(hass: HomeAssistant, connection: websocket_api.ActiveConnect
                                         vol.Length(max=25))})
 @websocket_api.async_response
 async def ws_categories(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    _need(connection, msg["list_id"])
     manager = _manager(hass)
     try:
         if manager is None:
@@ -149,6 +172,7 @@ async def ws_settings(hass: HomeAssistant, connection: websocket_api.ActiveConne
 @websocket_api.async_response
 async def ws_store_order(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Preview (apply=false) or apply the store order to one list."""
+    _need(connection, msg["list_id"])
     manager = _manager(hass)
     try:
         if manager is None:
@@ -237,6 +261,7 @@ async def ws_devices(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 @websocket_api.async_response
 async def ws_hide_done(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Hide done items that the list could not delete (some lists, e.g. Alexa, keep completed items)."""
+    _need(connection, msg["list_id"])
     manager = _manager(hass)
     try:
         if manager is None:

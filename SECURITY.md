@@ -53,3 +53,8 @@ You get an answer within 7 days.
 | 12 | Information exposure (CWE-200, CWE-532) | Medium | Entity ids and uids stay home, e-mail addresses stripped from list names, no Worker logs, errors without details, diagnostics redacted. |
 | 13 | Secrets in code (CWE-798) | High | Keys generated at runtime, shown once; Worker secrets via `wrangler secret`; real config only in git-ignored `wrangler.local.toml`. |
 | 14 | Prompt injection (CWE-1427) | Low | AI output only becomes cleaned, length-limited category names. |
+
+## Updates
+
+Known gaps in packages: critical and high within 7 days, all others within 30 days. A weekly check looks for them.
+Every scanner must first find a planted error (`.github/scripts/security_check.py`). If it does not, the check is red.

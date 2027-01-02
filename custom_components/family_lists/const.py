@@ -13,7 +13,7 @@ CONF_WEB_ENABLED = "web_enabled"
 CONF_WEB_URL = "web_url"
 CONF_CF_CLIENT_ID = "cf_client_id"
 # option name, not a secret (bandit B105)
-CONF_CF_CLIENT_SECRET = "cf_client_secret"  # nosec B105
+CONF_CF_CLIENT_SECRET = "cf_client_secret"  # nosec B105 - the name of an option, not a secret
 CONF_KEY_REQ = "key_request"
 CONF_KEY_RES = "key_response"
 CONF_INTERVAL = "interval"
@@ -38,5 +38,7 @@ AI_MAX_ITEMS = 60
 HTTP_TIMEOUT = 10
 ACTION_COOLDOWN = 30  # seconds: "optimise" (per list) and "sync now" run at most once in this time
 FULL_UPLOAD_EVERY = 600  # seconds: upload even without changes, so the page shows "synced recently"
+STOP_TIMEOUT = 20  # seconds that an unload waits for a running sync round
+MISSING_GRACE = 900  # seconds without an upload while a shared list does not answer
 
 SECRET_OPTIONS = (CONF_CF_CLIENT_SECRET, CONF_KEY_REQ, CONF_KEY_RES)

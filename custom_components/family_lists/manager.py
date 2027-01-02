@@ -336,7 +336,8 @@ class FamilyLists:
         try:
             res = {**await self.async_refresh(entity, use_ai=True), "ok": True}
         except Exception as err:  # noqa: BLE001 - never leave the button spinning
-            _LOGGER.warning("Optimising %s failed: %s", entity, type(err).__name__)
+            _LOGGER.warning("Optimising a list failed: %s", type(err).__name__)  # no entity id: it can hold an e-mail address
+            _LOGGER.debug("The list was %s", entity)
         finally:
             self._busy.discard(entity)
             self._opt_result[entity] = {"created": res["created"][:20], "removed": res["removed"][:20],

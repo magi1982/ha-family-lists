@@ -272,12 +272,13 @@ Jede To-do-Liste von Home Assistant funktioniert: Einkaufsliste, Lokale To-do-Li
 
 ## Bekannte Grenzen
 - Die Webseite zeigt nur Listen, die du mit ihr teilst; sie kann Einträge nur abhaken, nicht hinzufügen oder löschen.
+- Jeder Home-Assistant-Benutzer, der eine Liste ändern darf, kann sie auch sortieren: Einträge verschieben, Kategorien ändern und Erledigtes ausblenden. Einstellungen und Geräte entfernen sind nur für Admins.
 - Manche Listen behalten erledigte Einträge (zum Beispiel Alexa). Family Lists blendet sie dann im Panel, in der Karte und auf der Webseite aus.
 
 ## Integration entfernen
 1. *Einstellungen → Geräte & Dienste → Family Lists → ⋮ → Löschen.* Panel, Karte und gespeicherte Kategorien verschwinden. Deine To-do-Listen bleiben.
 2. Im Marketplace deinstallieren (oder HACS → Family Lists → ⋮ → *Entfernen*), danach Home Assistant neu starten.
-3. Wenn du die Webseite nutzt: Lösche das Cloudflare-Pages-Projekt und die D1-Datenbank.
+3. Wenn du die Webseite nutzt: Family Lists leert sie und meldet alle Handys ab, wenn du die Integration löschst oder den Web-Sync ausschaltest. Dafür braucht es eine Verbindung. Lösche danach das Cloudflare-Pages-Projekt und die D1-Datenbank.
 
 ## Entwicklung
 ```bash

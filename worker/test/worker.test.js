@@ -1,7 +1,7 @@
 // End-to-end tests of the Worker with an in-memory store and a fake Cloudflare Access (real RS256 + HMAC).
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { handle } from '../src/index.js';
+import { handle, network } from '../src/index.js';
 import { MemoryStore, validateSnapshot } from '../src/logic.js';
 import { hmacHex, requestBase, responseBase, resetCertCache } from '../src/security.js';
 
@@ -324,7 +324,7 @@ test('device mode: 3 tries per address, expiry, wrong format and rate limit', as
   await pairing('111111');
   for (const c of ['000000', '000001', '000002']) assert.equal((await tryCode(c)).status, 400);
   assert.equal((await tryCode('111111')).status, 400, 'right code after 3 wrong tries is refused');
-  await pairing('222222', 'x', Math.floor(Date.now() / 1000) + 1);
+  await pairing('222222', 'x');
   store.pairing.exp = Math.floor(Date.now() / 1000) - 1;
   assert.equal((await tryCode('222222')).status, 400, 'expired');
   for (const c of ['12345', '1234567', 'abcdef', 123456]) assert.equal((await tryCode(c)).status, 400);
@@ -410,4 +410,13 @@ test('device mode: decoy setting from Home Assistant, old auth body still accept
   const html = await (await dcall(pageReq('/'))).text();
   assert.match(html, /<html lang="de" class="t-auto decoy">/);
   assert.match(html, /<title>Hallo<\/title>/);
+});
+
+test('limits count per IPv6 network', () => {
+  assert.equal(network('203.0.113.9'), '203.0.113.9');
+  assert.equal(network('unknown'), 'unknown');
+  assert.equal(network('2001:db8:1:2:aaaa::1'), '2001:db8:1:2::/64');
+  assert.equal(network('2001:0DB8:0001:0002:ffff:1:2:3'), network('2001:db8:1:2::9'));
+  assert.notEqual(network('2001:db8:1:3::1'), network('2001:db8:1:2::1'));
+  assert.equal(network('2001:db8::1'), '2001:db8:0:0::/64');
 });

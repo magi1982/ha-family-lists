@@ -224,3 +224,20 @@ async def test_admin_can_pair_without_list(hass: HomeAssistant, loaded: MockConf
     with patch.object(type(sync), "async_new_pairing", AsyncMock(return_value=pairing)):
         reply = await _send(client, {"type": "family_lists/pair", "name": "Tablet"})
     assert reply["success"] and reply["result"]["code"] == "654321"
+
+
+async def test_list_rights_of_home_assistant(
+    hass: HomeAssistant, loaded: MockConfigEntry, hass_ws_client: Any, hass_read_only_access_token: str, hass_read_only_user: Any
+) -> None:
+    """A user who may only read cannot sort; a user without the list does not even see it."""
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    for msg in ({"type": "family_lists/optimize"}, {"type": "family_lists/assign", "item": "Milch", "category_id": "other"},
+                {"type": "family_lists/categories", "categories": []}, {"type": "family_lists/store_order"},
+                {"type": "family_lists/hide_done", "uids": ["u3"]}):
+        res = await _send(client, {**msg, "list_id": "todo.einkauf"})
+        assert not res["success"] and res["error"]["code"] == "unauthorized", msg
+    hass_read_only_user.mock_policy({"entities": {"entity_ids": {"todo.baumarkt": {"read": True}}}})
+    assert (await _send(client, {"type": "family_lists/subscribe"}))["success"]
+    event = (await client.receive_json())["event"]
+    assert [row["id"] for row in event["lists"]] == ["todo.baumarkt"]
+    assert [row["id"] for row in event["settings"]["lists"]] == ["todo.baumarkt"]
